@@ -81,25 +81,19 @@ Microdecisiones v1:
 - [x] Alta = `student` + `registration` en una transacción; `enrolled_at = hoy`; `active = true`.
 - *Aceptación*: se crea un alumno real con su grupo y aparece en el listado.
 
-**F2a.3 — Edición**
-- [ ] `GET /students/{id}/edit` + `PUT /students/{id}`.
-- [ ] Cambio de grupo actualiza `registrations.group_id` (sin historial).
+**F2a.3 — Edición** ✅
+- [x] `GET /students/{id}/edit` + `PUT /students/{id}`.
+- [x] Visualizacion de datos de un estudiante.
+- [x] Cambio de grupo actualiza `registrations.group_id` (sin historial).
 - *Aceptación*: se editan datos y se cambia de grupo sin duplicar inscripciones.
 
-**F2a.4 — Retiro y reactivación**
-- [ ] `PATCH /students/{id}/toggle` con `action=retire|reactivate`.
-- [ ] Retiro: `active=false`, `is_promo=false`, `retired_at=hoy`.
-- [ ] Reactivación: `active=true`, `enrolled_at=hoy`, `retired_at=null`; exige nueva mensualidad y actualiza grupo.
+**F2a.4 — Retiro y reactivación** ✅
+- [x] `PATCH /students/{id}/toggle` con `action=retire|reactivate` y `GET /students/{id}/reactivate`.
+- [x] Retiro: `active=false`, `is_promo=false`, `retired_at=hoy`.
+- [x] Reactivación: `active=true`, `enrolled_at=hoy`, `retired_at=null`; exige nueva mensualidad y actualiza grupo.
 - *Aceptación*: retirar y reactivar un alumno real, con la nueva mensualidad.
 
-**F2a.5 — Rediseño visual «Ritmo Andino Glow»**
-- [ ] Layout base mobile-first: variables CSS, fuentes Montserrat/Plus Jakarta Sans, Material Symbols, header fijo y nav inferior de 5 tabs.
-- [ ] Componentes UI reutilizables: botones, inputs, selects, cards, stats, pills, toggle, toasts, modales, estados vacíos y paginación.
-- [ ] Aplicar el sistema al listado y alta de bailarines (referencias en `06-diseno-ui.md` §5); el dashboard se alinea al construirse en F2c.
-- [ ] JS modular: autocompletar mensualidad por sucursal del grupo, filtrar grupos, toggle de promoción, toasts y confirmaciones.
-- *Aceptación*: flujo usable a 390 px, con la identidad visual nueva, sin datos placeholder y con la mensualidad autocompletada al elegir grupo.
-
-**F2a.6 — Tests de la fase**
+**F2a.5 — Tests de la fase**
 - [ ] Test Feature por endpoint (listado, alta, edición, retiro/reactivación).
 - [ ] Test de filtros y paginación server-side.
 - *Aceptación*: `make test` verde.
