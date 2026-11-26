@@ -7,7 +7,7 @@
 
 let selectSeq = 0;
 
-function enhanceSelect(select) {
+export function enhanceSelect(select) {
     const parent = select.parentElement;
     if (!parent || parent.querySelector('.select-menu')) return;
 
@@ -76,6 +76,46 @@ function enhanceSelect(select) {
         });
     };
 
+    /**
+     * Ancla el desplegable al campo pero usando coordenadas del viewport, de
+     * modo que nunca se salga de la pantalla (ni a los lados ni por arriba o
+     * abajo), que es el problema típico en móvil.
+     */
+    const positionMenu = () => {
+        const rect = select.getBoundingClientRect();
+        const margin = 8;
+        const gap = 6;
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+
+        const width = Math.min(rect.width, viewportWidth - margin * 2);
+        const left = Math.min(Math.max(rect.left, margin), viewportWidth - margin - width);
+
+        // Altura estimada según el número de opciones, acotada a la pantalla.
+        const desiredHeight = Math.min(320, options.length * 44 + 8);
+        const spaceBelow = viewportHeight - rect.bottom - gap - margin;
+        const spaceAbove = rect.top - gap - margin;
+        const openBelow = spaceBelow >= Math.min(desiredHeight, 200) || spaceBelow >= spaceAbove;
+        const availableHeight = Math.max(0, openBelow ? spaceBelow : spaceAbove);
+        const maxHeight = Math.max(0, Math.min(desiredHeight, availableHeight));
+
+        menu.style.position = 'fixed';
+        menu.style.left = `${left}px`;
+        menu.style.right = 'auto';
+        menu.style.width = `${width}px`;
+        menu.style.maxHeight = `${maxHeight}px`;
+
+        if (openBelow) {
+            menu.dataset.placement = 'bottom';
+            menu.style.top = `${rect.bottom + gap}px`;
+            menu.style.bottom = 'auto';
+        } else {
+            menu.dataset.placement = 'top';
+            menu.style.top = 'auto';
+            menu.style.bottom = `${viewportHeight - rect.top + gap}px`;
+        }
+    };
+
     const open = () => {
         buildMenu();
         menu.setAttribute('aria-hidden', 'false');
@@ -83,12 +123,19 @@ function enhanceSelect(select) {
 
         const selected = options.findIndex((option) => option.selected);
         setActive(selected >= 0 ? selected : 0);
-
-        const rect = select.getBoundingClientRect();
-        menu.dataset.placement = window.innerHeight - rect.bottom < 240 ? 'top' : 'bottom';
+        positionMenu();
     };
 
     const isOpen = () => menu.getAttribute('aria-hidden') === 'false';
+
+    // Mantiene el desplegable pegado al campo (y dentro de la pantalla) si el
+    // usuario desplaza o cambia el tamaño del viewport con el menú abierto.
+    const reposition = () => {
+        if (isOpen()) positionMenu();
+    };
+
+    window.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition, { passive: true });
 
     overlay.addEventListener('click', (event) => {
         event.preventDefault();

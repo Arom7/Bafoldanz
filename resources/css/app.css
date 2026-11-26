@@ -209,10 +209,12 @@
     right: 0;
     left: 0;
     z-index: 40;
-    max-width: 100%;
+    max-width: calc(100vw - 16px);
     max-height: 240px;
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     padding: 4px;
     border: 1px solid var(--color-border);
     border-radius: 12px;
@@ -233,6 +235,7 @@
     display: block;
     width: 100%;
     min-width: 0;
+    min-height: 44px;
     padding: 10px 12px;
     border-radius: 8px;
     color: var(--color-text);
@@ -297,6 +300,182 @@
     font-weight: 700;
     font-size: 14px;
     text-decoration: none;
+}
+
+/* Acciones de tarjeta: botones grandes con etiqueta, pensados para dedo en móvil */
+.action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 14px;
+    border-radius: 14px;
+    border: 1px solid var(--color-border);
+    background: rgb(255 255 255 / 0.05);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.16s ease-out, border-color 0.16s ease-out, background-color 0.16s ease-out, box-shadow 0.16s ease-out, transform 0.16s ease-out;
+}
+
+.action-btn .material-symbols-outlined {
+    font-size: 20px;
+}
+
+.action-btn:active {
+    transform: scale(0.985);
+}
+
+.action-btn:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.action-btn-edit {
+    color: var(--color-secondary);
+    border-color: rgba(255, 184, 0, 0.28);
+    background: rgba(255, 184, 0, 0.06);
+}
+
+.action-btn-danger {
+    color: var(--color-danger);
+    border-color: rgba(255, 180, 171, 0.28);
+    background: rgba(255, 180, 171, 0.06);
+}
+
+.action-btn-success {
+    color: var(--color-success);
+    border-color: rgba(0, 230, 118, 0.28);
+    background: rgba(0, 230, 118, 0.06);
+}
+
+/* El hover solo en dispositivos con puntero fino evita estados pegados en táctil */
+@media (hover: hover) and (pointer: fine) {
+    .action-btn:hover {
+        border-color: rgb(255 255 255 / 0.24);
+        background: rgb(255 255 255 / 0.09);
+        box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+    }
+
+    .action-btn-edit:hover {
+        border-color: rgba(255, 184, 0, 0.5);
+        background: rgba(255, 184, 0, 0.12);
+    }
+
+    .action-btn-danger:hover {
+        border-color: rgba(255, 180, 171, 0.5);
+        background: rgba(255, 180, 171, 0.12);
+    }
+
+    .action-btn-success:hover {
+        border-color: rgba(0, 230, 118, 0.5);
+        background: rgba(0, 230, 118, 0.12);
+    }
+}
+
+.ui-modal[hidden] { display: none; }
+
+.ui-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.ui-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgb(10 10 14 / 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.ui-modal-panel {
+    position: relative;
+    width: min(100%, 480px);
+    border-radius: 20px;
+    border: 1px solid var(--color-border);
+    background: linear-gradient(180deg, rgb(27 27 38 / 0.98), rgb(22 22 32 / 0.98));
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+    padding: 20px;
+}
+
+.ui-modal-icon {
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    margin-bottom: 14px;
+}
+
+.ui-modal-icon-success { color: var(--color-success); background: rgba(0, 230, 118, 0.12); border: 1px solid rgba(0, 230, 118, 0.25); }
+.ui-modal-icon-danger { color: var(--color-danger); background: rgba(255, 180, 171, 0.12); border: 1px solid rgba(255, 180, 171, 0.25); }
+.ui-modal-icon-warning { color: var(--color-warning); background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.25); }
+
+.ui-modal-title {
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.ui-modal-message {
+    margin-top: 8px;
+    color: var(--color-muted);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
+.ui-modal-message p {
+    margin: 0;
+}
+
+.ui-modal-message p + .ui-modal-list {
+    margin-top: 10px;
+}
+
+.ui-modal-list {
+    margin-top: 6px;
+    padding-left: 18px;
+    list-style: disc;
+    color: var(--color-text);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.ui-modal-list li + li {
+    margin-top: 4px;
+}
+
+.ui-modal-actions {
+    margin-top: 20px;
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.ui-modal-actions .btn-primary,
+.ui-modal-actions .btn-secondary {
+    min-height: 44px;
+}
+
+@media (max-width: 639px) {
+    .ui-modal-actions { flex-direction: column-reverse; }
+    .ui-modal-actions .btn-primary,
+    .ui-modal-actions .btn-secondary { width: 100%; }
 }
 
 .stat-card {

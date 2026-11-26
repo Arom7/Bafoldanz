@@ -28,22 +28,24 @@
 
     <main class="relative w-full pt-[calc(80px+env(safe-area-inset-top))] md:pt-[80px]">
         <div class="mx-auto flex max-w-lg flex-col gap-6 px-4 py-6 pb-28 md:max-w-[1080px] md:py-8 md:px-6">
-            @if (session('success'))
-                <div class="rounded-xl border border-[#00e676]/30 bg-[#00e676]/10 p-4 text-sm text-success" role="status">
-                    {{ session('success') }}
-                </div>
-            @endif
-
-            @if ($errors->any())
-                <div class="rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger" role="alert">
-                    <strong>Revisa los datos:</strong>
-                    <ul class="mt-1 list-disc space-y-0.5 pl-4 text-danger">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
+            @php
+                $flashModal = null;
+                if (session('success')) {
+                    $flashModal = [
+                        'type' => 'success',
+                        'title' => 'Operación completada',
+                        'message' => session('success'),
+                    ];
+                } elseif ($errors->any()) {
+                    $flashModal = [
+                        'type' => 'error',
+                        'title' => 'No se pudo completar',
+                        'message' => 'Revisa los datos e inténtalo de nuevo.',
+                        'details' => $errors->all(),
+                    ];
+                }
+            @endphp
+            <div id="flash-modal-data" data-flash-modal="{{ $flashModal ? e(json_encode($flashModal)) : '' }}" hidden></div>
 
             @yield('content')
         </div>
@@ -72,8 +74,16 @@
         </a>
     </nav>
 
-    @if (session('success') || $errors->any())
-        <script>setTimeout(() => { document.querySelectorAll('.toast').forEach(el => el.remove()); }, 2600);</script>
-    @endif
+    <div id="ui-modal" class="ui-modal" hidden aria-hidden="true">
+        <div class="ui-modal-backdrop" data-ui-modal-close></div>
+        <div class="ui-modal-panel" role="dialog" aria-modal="true" aria-labelledby="ui-modal-title" aria-describedby="ui-modal-message">
+            <div id="ui-modal-icon" class="ui-modal-icon" aria-hidden="true">
+                <span class="material-symbols-outlined">info</span>
+            </div>
+            <h2 id="ui-modal-title" class="ui-modal-title"></h2>
+            <div id="ui-modal-message" class="ui-modal-message"></div>
+            <div id="ui-modal-actions" class="ui-modal-actions"></div>
+        </div>
+    </div>
 </body>
 </html>
