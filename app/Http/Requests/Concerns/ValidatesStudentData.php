@@ -5,11 +5,16 @@ namespace App\Http\Requests\Concerns;
 use Illuminate\Validation\Rule;
 
 /**
- * Reglas compartidas por el alta y la edición de bailarines.
- * El grupo debe pertenecer a la sucursal enviada y estar activo.
+ * Reglas compartidas por el alta, la edición y la reactivación de bailarines.
+ * El grupo debe existir y estar activo.
  */
 trait ValidatesStudentData
 {
+    protected function studentAuthorize(): bool
+    {
+        return true;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -17,14 +22,10 @@ trait ValidatesStudentData
     {
         return [
             'name' => ['required', 'string', 'max:120'],
-            'branch_id' => ['required', 'integer', Rule::exists('branches', 'id')],
             'group_id' => [
                 'required',
                 'integer',
-                Rule::exists('groups', 'id')->where(function ($query): void {
-                    $query->where('branch_id', $this->input('branch_id'))
-                        ->where('is_active', true);
-                }),
+                Rule::exists('groups', 'id')->where('is_active', true),
             ],
             'fee' => ['required', 'numeric', 'min:0', 'max:9999.99'],
             'payment_day' => ['required', 'integer', 'between:1,28'],
@@ -40,10 +41,8 @@ trait ValidatesStudentData
         return [
             'name.required' => 'El nombre del bailarín es obligatorio.',
             'name.max' => 'El nombre no puede superar los 120 caracteres.',
-            'branch_id.required' => 'Selecciona una sucursal.',
-            'branch_id.exists' => 'La sucursal seleccionada no existe.',
             'group_id.required' => 'Selecciona un grupo.',
-            'group_id.exists' => 'El grupo no pertenece a la sucursal seleccionada o no está activo.',
+            'group_id.exists' => 'El grupo seleccionado no existe o no está activo.',
             'fee.required' => 'Ingresa la mensualidad.',
             'fee.numeric' => 'La mensualidad debe ser un número.',
             'fee.min' => 'La mensualidad no puede ser negativa.',

@@ -3,9 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\IndexStudentRequest;
-use App\Http\Requests\StoreStudentRequest;
+use App\Http\Requests\StudentRequest;
 use App\Http\Requests\ToggleStudentRequest;
-use App\Http\Requests\UpdateStudentRequest;
 use App\Models\Student;
 use App\Services\StudentService;
 use Illuminate\Http\RedirectResponse;
@@ -36,17 +35,15 @@ class StudentController extends Controller
      */
     public function create(): View
     {
-        $options = $this->students->formOptions();
-
         return view('students.create', [
-            'groups' => $options['groups'],
+            'groups' => $this->students->activeGroups(),
         ]);
     }
 
     /**
      * Persiste el alumno y su inscripción.
      */
-    public function store(StoreStudentRequest $request): RedirectResponse
+    public function store(StudentRequest $request): RedirectResponse
     {
         $this->students->create($request->validated());
 
@@ -60,18 +57,16 @@ class StudentController extends Controller
      */
     public function edit(Student $student): View
     {
-        $options = $this->students->formOptions();
-
         return view('students.edit', [
             'student' => $student->load('registration.group'),
-            'groups' => $options['groups'],
+            'groups' => $this->students->activeGroups(),
         ]);
     }
 
     /**
      * Actualiza los datos y el grupo del bailarín.
      */
-    public function update(UpdateStudentRequest $request, Student $student): RedirectResponse
+    public function update(StudentRequest $request, Student $student): RedirectResponse
     {
         $this->students->update($student, $request->validated());
 
@@ -85,11 +80,9 @@ class StudentController extends Controller
      */
     public function reactivate(Student $student): View
     {
-        $options = $this->students->formOptions();
-
         return view('students.reactivate', [
             'student' => $student->load('registration.group'),
-            'groups' => $options['groups'],
+            'groups' => $this->students->activeGroups(),
         ]);
     }
 

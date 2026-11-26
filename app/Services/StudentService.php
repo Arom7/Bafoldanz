@@ -70,39 +70,33 @@ class StudentService
     }
 
     /**
-     * Catálogos usados por el formulario de alta/edición.
+     * Grupos activos para los selectores de alta, edición y reactivación.
      *
-     * @return array{branches: Collection<int, Branch>, groups: Collection<int, Group>}
+     * @return Collection<int, Group>
      */
-    public function formOptions(): array
+    public function activeGroups(): Collection
     {
-        return [
-            'groups' => Group::query()
-                ->active()
-                ->with(['branch:id,name,default_fee', 'groupType:id,name'])
-                ->orderBy('branch_id')
-                ->orderBy('hour_start')
-                ->get(['id', 'branch_id', 'group_type_id', 'hour_start', 'hour_end']),
-        ];
+        return Group::query()
+            ->active()
+            ->with(['branch:id,name,default_fee', 'groupType:id,name'])
+            ->orderBy('branch_id')
+            ->orderBy('hour_start')
+            ->get(['id', 'branch_id', 'group_type_id', 'hour_start', 'hour_end']);
     }
 
     /**
      * Alta de un alumno con su inscripción en una sola transacción.
      *
-     * @param  array{name: string, branch_id: int|string, group_id: int|string, fee: int|float|string, payment_day: int|string, is_promo?: bool|int|string|null}  $data
+     * @param  array{name: string, group_id: int|string, fee: int|float|string, payment_day: int|string, is_promo?: bool|int|string|null}  $data
      */
     public function create(array $data): Student
     {
         return DB::transaction(function () use ($data): Student {
-            $student = Student::create([
-                'name' => $data['name'],
-                'fee' => $data['fee'],
-                'payment_day' => (int) $data['payment_day'],
-                'is_promo' => filter_var($data['is_promo'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            $student = Student::create(array_merge($this->studentAttributes($data), [
                 'active' => true,
                 'enrolled_at' => now()->toDateString(),
                 'retired_at' => null,
-            ]);
+            ]));
 
             $student->registration()->create([
                 'group_id' => $data['group_id'],
@@ -116,17 +110,12 @@ class StudentService
      * Actualiza un alumno y el grupo de su inscripción sin duplicarla.
      * El estado (active, enrolled_at, retired_at) no se modifica aquí.
      *
-     * @param  array{name: string, branch_id: int|string, group_id: int|string, fee: int|float|string, payment_day: int|string, is_promo?: bool|int|string|null}  $data
+     * @param  array{name: string, group_id: int|string, fee: int|float|string, payment_day: int|string, is_promo?: bool|int|string|null}  $data
      */
     public function update(Student $student, array $data): Student
     {
         return DB::transaction(function () use ($student, $data): Student {
-            $student->update([
-                'name' => $data['name'],
-                'fee' => $data['fee'],
-                'payment_day' => (int) $data['payment_day'],
-                'is_promo' => filter_var($data['is_promo'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            ]);
+            $student->update($this->studentAttributes($data));
 
             $this->syncRegistration($student, $data['group_id']);
 
@@ -159,19 +148,38 @@ class StudentService
                 return $student;
             }
 
-            $student->update([
+            $student->update(array_merge($this->studentAttributes($data), [
                 'active' => true,
-                'fee' => $data['fee'],
-                'payment_day' => (int) $data['payment_day'],
-                'is_promo' => filter_var($data['is_promo'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'enrolled_at' => now()->toDateString(),
                 'retired_at' => null,
-            ]);
+            ]));
 
             $this->syncRegistration($student, $data['group_id']);
 
             return $student;
         });
+    }
+
+    /**
+     * Normaliza los campos editables que comparten alta, edición y reactivación.
+     * `name` solo llega en alta y edición.
+     *
+     * @param  array{fee: int|float|string, payment_day: int|string, is_promo?: bool|int|string|null, name?: string}  $data
+     * @return array{fee: int|float|string, payment_day: int, is_promo: bool, name?: string}
+     */
+    private function studentAttributes(array $data): array
+    {
+        $attributes = [
+            'fee' => $data['fee'],
+            'payment_day' => (int) $data['payment_day'],
+            'is_promo' => filter_var($data['is_promo'] ?? false, FILTER_VALIDATE_BOOLEAN),
+        ];
+
+        if (array_key_exists('name', $data)) {
+            $attributes['name'] = $data['name'];
+        }
+
+        return $attributes;
     }
 
     /**
@@ -190,4 +198,3 @@ class StudentService
         $student->registration()->create(['group_id' => $groupId]);
     }
 }
-    

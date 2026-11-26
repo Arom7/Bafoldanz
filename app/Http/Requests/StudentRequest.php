@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * Alta de un alumno: datos personales, grupo y tarifa.
  */
-class StoreStudentRequest extends FormRequest
+class StudentRequest extends FormRequest
 {
     use ValidatesStudentData;
 
@@ -17,7 +17,7 @@ class StoreStudentRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->studentAuthorize();
     }
 
     /**
