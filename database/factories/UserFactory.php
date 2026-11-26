@@ -17,6 +17,8 @@ class UserFactory extends Factory
      */
     protected static ?string $password;
 
+    protected $model = User::class;
+
     /**
      * Define the model's default state.
      *
@@ -29,8 +31,19 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            'is_director' => true,
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Usuario no director (p. ej. un asistente futuro).
+     */
+    public function notDirector(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_director' => false,
+        ]);
     }
 
     /**
