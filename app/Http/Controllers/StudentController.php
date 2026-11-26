@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\IndexStudentRequest;
 use App\Http\Requests\StoreStudentRequest;
+use App\Http\Requests\ToggleStudentRequest;
+use App\Http\Requests\UpdateStudentRequest;
+use App\Models\Student;
 use App\Services\StudentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -50,5 +53,55 @@ class StudentController extends Controller
         return redirect()
             ->route('students.index')
             ->with('success', 'Bailarín agregado');
+    }
+
+    /**
+     * Formulario de edición del bailarín.
+     */
+    public function edit(Student $student): View
+    {
+        $options = $this->students->formOptions();
+
+        return view('students.edit', [
+            'student' => $student->load('registration.group'),
+            'groups' => $options['groups'],
+        ]);
+    }
+
+    /**
+     * Actualiza los datos y el grupo del bailarín.
+     */
+    public function update(UpdateStudentRequest $request, Student $student): RedirectResponse
+    {
+        $this->students->update($student, $request->validated());
+
+        return redirect()
+            ->route('students.index')
+            ->with('success', 'Bailarín actualizado');
+    }
+
+    /**
+     * Formulario de reactivación: se renegocia la mensualidad y el grupo.
+     */
+    public function reactivate(Student $student): View
+    {
+        $options = $this->students->formOptions();
+
+        return view('students.reactivate', [
+            'student' => $student->load('registration.group'),
+            'groups' => $options['groups'],
+        ]);
+    }
+
+    /**
+     * Retira o reactiva al bailarín.
+     */
+    public function toggle(ToggleStudentRequest $request, Student $student): RedirectResponse
+    {
+        $this->students->toggle($student, $request->validated());
+
+        return redirect()
+            ->route('students.index')
+            ->with('success', $request->input('action') === 'retire' ? 'Bailarín retirado' : 'Bailarín reactivado');
     }
 }

@@ -111,4 +111,83 @@ class StudentService
             return $student;
         });
     }
+
+    /**
+     * Actualiza un alumno y el grupo de su inscripción sin duplicarla.
+     * El estado (active, enrolled_at, retired_at) no se modifica aquí.
+     *
+     * @param  array{name: string, branch_id: int|string, group_id: int|string, fee: int|float|string, payment_day: int|string, is_promo?: bool|int|string|null}  $data
+     */
+    public function update(Student $student, array $data): Student
+    {
+        return DB::transaction(function () use ($student, $data): Student {
+            $student->update([
+                'name' => $data['name'],
+                'fee' => $data['fee'],
+                'payment_day' => (int) $data['payment_day'],
+                'is_promo' => filter_var($data['is_promo'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            ]);
+
+            $this->syncRegistration($student, $data['group_id']);
+
+            return $student;
+        });
+    }
+
+    /**
+     * Retiro o reactivación de un alumno en una sola transacción.
+     * Si ya está en el estado solicitado, no modifica los datos.
+     *
+     * @param  array{action: string, fee?: int|float|string, group_id?: int|string, payment_day?: int|string, is_promo?: bool|int|string|null}  $data
+     */
+    public function toggle(Student $student, array $data): Student
+    {
+        return DB::transaction(function () use ($student, $data): Student {
+            if ($data['action'] === 'retire') {
+                if ($student->active) {
+                    $student->update([
+                        'active' => false,
+                        'is_promo' => false,
+                        'retired_at' => now()->toDateString(),
+                    ]);
+                }
+
+                return $student;
+            }
+
+            if ($student->active) {
+                return $student;
+            }
+
+            $student->update([
+                'active' => true,
+                'fee' => $data['fee'],
+                'payment_day' => (int) $data['payment_day'],
+                'is_promo' => filter_var($data['is_promo'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'enrolled_at' => now()->toDateString(),
+                'retired_at' => null,
+            ]);
+
+            $this->syncRegistration($student, $data['group_id']);
+
+            return $student;
+        });
+    }
+
+    /**
+     * Reutiliza la inscripción existente para no duplicarla.
+     */
+    private function syncRegistration(Student $student, int|string $groupId): void
+    {
+        $registration = $student->registration;
+
+        if ($registration) {
+            $registration->update(['group_id' => $groupId]);
+
+            return;
+        }
+
+        $student->registration()->create(['group_id' => $groupId]);
+    }
 }
+    
