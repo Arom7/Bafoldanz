@@ -36,7 +36,6 @@ class StudentCreateTest extends TestCase
 
         $response = $this->post('/students', [
             'name' => 'Valeria',
-            'branch_id' => $centro->id,
             'group_id' => $group->id,
             'fee' => '120.00',
             'payment_day' => 10,
@@ -61,18 +60,16 @@ class StudentCreateTest extends TestCase
         ]);
     }
 
-    public function test_group_must_belong_to_the_selected_branch(): void
+    public function test_group_must_be_active(): void
     {
         $this->seed(CatalogSeeder::class);
 
-        $centro = Branch::where('name', 'Centro')->firstOrFail();
-        $norte = Branch::where('name', 'Norte')->firstOrFail();
-        $norteGroup = Group::where('branch_id', $norte->id)->firstOrFail();
+        $group = Group::query()->where('is_active', true)->firstOrFail();
+        $group->update(['is_active' => false]);
 
         $response = $this->from('/students/create')->post('/students', [
             'name' => 'Valeria',
-            'branch_id' => $centro->id,
-            'group_id' => $norteGroup->id,
+            'group_id' => $group->id,
             'fee' => '120.00',
             'payment_day' => 10,
             'is_promo' => '0',
@@ -87,14 +84,13 @@ class StudentCreateTest extends TestCase
     {
         $response = $this->from('/students/create')->post('/students', [
             'name' => '',
-            'branch_id' => '',
             'group_id' => '',
             'fee' => '',
             'payment_day' => 31,
         ]);
 
         $response->assertRedirect('/students/create');
-        $response->assertSessionHasErrors(['name', 'branch_id', 'group_id', 'fee', 'payment_day']);
+        $response->assertSessionHasErrors(['name', 'group_id', 'fee', 'payment_day']);
         $this->assertDatabaseCount('students', 0);
     }
 }

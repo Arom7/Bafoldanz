@@ -58,7 +58,6 @@ class StudentToggleTest extends TestCase
 
         $response = $this->from(route('students.index'))->patch(route('students.toggle', $student), [
             'action' => 'reactivate',
-            'branch_id' => $norte->id,
             'group_id' => $norteGroup->id,
             'fee' => '150.50',
             'payment_day' => 9,
@@ -92,7 +91,7 @@ class StudentToggleTest extends TestCase
         $this->from(route('students.index'))->patch(route('students.toggle', $student), [
             'action' => 'reactivate',
         ])->assertRedirect(route('students.index'))
-            ->assertSessionHasErrors(['branch_id', 'group_id', 'fee', 'payment_day']);
+            ->assertSessionHasErrors(['group_id', 'fee', 'payment_day']);
 
         $this->assertDatabaseHas('students', ['id' => $student->id, 'active' => false, 'fee' => '120.00']);
     }
@@ -117,7 +116,6 @@ class StudentToggleTest extends TestCase
 
         $this->patch(route('students.toggle', $active), [
             'action' => 'reactivate',
-            'branch_id' => $branch->id,
             'group_id' => $group->id,
             'fee' => '200.00',
             'payment_day' => 3,

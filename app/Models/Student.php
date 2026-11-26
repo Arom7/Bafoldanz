@@ -104,28 +104,4 @@ class Student extends Model
     {
         $query->where('active', false);
     }
-
-    /**
-     * Alumnos cuyo mes está dentro de la ventana de cobro
-     * (enrolled_at <= fin del mes y, si retirado, retired_at >= inicio del mes).
-     *
-     * @param  Builder<self>  $query
-     */
-    public function scopeInBillingWindowForMonth(Builder $query, string $month): void
-    {
-        $start = $month.'-01';
-        $end = date('Y-m-t', strtotime($start));
-
-        $query->where('enrolled_at', '<=', $end)
-            ->where(function (Builder $q) use ($start) {
-                $q->whereNull('retired_at')->orWhere('retired_at', '>=', $start);
-            });
-    }
-
-    public function fee(): Attribute
-    {
-        return Attribute::make(
-            get: fn ($value) => number_format((float) $value, 2, '.', ''),
-        );
-    }
 }

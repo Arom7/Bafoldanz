@@ -55,7 +55,6 @@ class StudentEditTest extends TestCase
 
         $response = $this->from(route('students.edit', $student))->put(route('students.update', $student), [
             'name' => 'Ana María',
-            'branch_id' => $norte->id,
             'group_id' => $norteGroup->id,
             'fee' => '150.50',
             'payment_day' => 9,
@@ -83,18 +82,16 @@ class StudentEditTest extends TestCase
         $this->assertNull($student->retired_at);
     }
 
-    public function test_update_rejects_a_group_from_another_branch(): void
+    public function test_update_rejects_an_inactive_group(): void
     {
-        $centro = Branch::factory()->centro()->create();
-        $norte = Branch::factory()->norte()->create();
-        $centroGroup = Group::factory()->for($centro)->create();
-        $norteGroup = Group::factory()->for($norte)->create();
-        $student = Student::factory()->forGroup($centroGroup)->create(['name' => 'Ana']);
+        $branch = Branch::factory()->centro()->create();
+        $group = Group::factory()->for($branch)->create();
+        $inactiveGroup = Group::factory()->for($branch)->inactive()->create();
+        $student = Student::factory()->forGroup($group)->create(['name' => 'Ana']);
 
         $this->from(route('students.edit', $student))->put(route('students.update', $student), [
             'name' => 'Ana María',
-            'branch_id' => $centro->id,
-            'group_id' => $norteGroup->id,
+            'group_id' => $inactiveGroup->id,
             'fee' => '150.50',
             'payment_day' => 9,
             'is_promo' => '0',
@@ -104,7 +101,7 @@ class StudentEditTest extends TestCase
         $this->assertDatabaseHas('students', ['id' => $student->id, 'name' => 'Ana']);
         $this->assertDatabaseHas('registrations', [
             'student_id' => $student->id,
-            'group_id' => $centroGroup->id,
+            'group_id' => $group->id,
         ]);
     }
 
@@ -116,12 +113,11 @@ class StudentEditTest extends TestCase
 
         $this->from(route('students.edit', $student))->put(route('students.update', $student), [
             'name' => '',
-            'branch_id' => '',
             'group_id' => '',
             'fee' => '',
             'payment_day' => 31,
         ])->assertRedirect(route('students.edit', $student))
-            ->assertSessionHasErrors(['name', 'branch_id', 'group_id', 'fee', 'payment_day']);
+            ->assertSessionHasErrors(['name', 'group_id', 'fee', 'payment_day']);
 
         $this->assertDatabaseHas('students', ['id' => $student->id, 'name' => 'Ana']);
     }
