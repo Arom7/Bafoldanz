@@ -1,11 +1,37 @@
 /**
  * Formulario de alta/edición de bailarines.
- * Sincroniza la sucursal del grupo elegido y, sin promoción, toma la tarifa
- * registrada en esa sucursal. Los selects usan un desplegable interno para no
- * desbordar el viewport móvil.
+ * Sin promoción, la tarifa se toma de la sucursal del grupo elegido.
+ * Los selects usan un desplegable interno para no desbordar el viewport móvil.
  */
 
 let selectSeq = 0;
+
+/**
+ * Registro compartido de desplegables para no añadir un listener global por
+ * cada <select> de la página.
+ */
+const controllers = [];
+let globalListenersBound = false;
+
+function bindGlobalListeners() {
+    if (globalListenersBound) return;
+    globalListenersBound = true;
+
+    const repositionOpenMenus = () => {
+        controllers.forEach((controller) => controller.reposition());
+    };
+
+    window.addEventListener('scroll', repositionOpenMenus, { passive: true });
+    window.addEventListener('resize', repositionOpenMenus, { passive: true });
+
+    document.addEventListener('pointerdown', (event) => {
+        controllers.forEach((controller) => {
+            if (controller.isOpen() && !controller.parent.contains(event.target)) {
+                controller.close();
+            }
+        });
+    });
+}
 
 export function enhanceSelect(select) {
     const parent = select.parentElement;
@@ -134,8 +160,8 @@ export function enhanceSelect(select) {
         if (isOpen()) positionMenu();
     };
 
-    window.addEventListener('scroll', reposition, { passive: true });
-    window.addEventListener('resize', reposition, { passive: true });
+    controllers.push({ parent, isOpen, close, reposition });
+    bindGlobalListeners();
 
     overlay.addEventListener('click', (event) => {
         event.preventDefault();
@@ -170,16 +196,11 @@ export function enhanceSelect(select) {
             choose(activeIndex);
         }
     });
-
-    document.addEventListener('pointerdown', (event) => {
-        if (isOpen() && !parent.contains(event.target)) close();
-    });
 }
 
 export function initStudentForm() {
     const form = document.querySelector('[data-student-form]');
     const group = document.getElementById('group_id');
-    const branch = document.getElementById('branch_id');
     const fee = document.getElementById('fee');
     const promo = document.getElementById('is_promo');
 
@@ -187,17 +208,11 @@ export function initStudentForm() {
         form.querySelectorAll('select').forEach(enhanceSelect);
     }
 
-    const syncBranch = () => {
-        if (!branch || !group) return;
-        branch.value = group.selectedOptions[0]?.dataset.branchId ?? '';
-    };
-
     const syncFee = () => {
         if (!fee || !group) return;
 
         const isPromo = promo?.checked ?? false;
         fee.readOnly = !isPromo;
-        fee.setAttribute('aria-readonly', isPromo ? 'false' : 'true');
 
         if (isPromo) return;
 
@@ -207,18 +222,9 @@ export function initStudentForm() {
         }
     };
 
-    const syncPromo = () => {
-        promo?.setAttribute('aria-checked', promo.checked ? 'true' : 'false');
-        syncFee();
-    };
+    group?.addEventListener('change', syncFee);
 
-    group?.addEventListener('change', () => {
-        syncBranch();
-        syncFee();
-    });
+    promo?.addEventListener('change', syncFee);
 
-    promo?.addEventListener('change', syncPromo);
-
-    syncBranch();
-    syncPromo();
+    syncFee();
 }

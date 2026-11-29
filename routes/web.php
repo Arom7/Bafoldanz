@@ -3,8 +3,8 @@
 use App\Http\Controllers\StudentController;
 use Illuminate\Support\Facades\Route;
 
-// Durante F2a el inicio operativo es el listado de alumnos.
-Route::redirect('/', '/students');
+// Portada pública de BAFOLDANZ. El panel operativo sigue en /students.
+Route::view('/', 'welcome', ['landing' => config('landing')]);
 
 Route::get('/students', [StudentController::class, 'index'])->name('students.index');
 Route::get('/students/create', [StudentController::class, 'create'])->name('students.create');
