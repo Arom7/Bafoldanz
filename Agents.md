@@ -3,7 +3,7 @@
 Pagina web destinado al control de asistencia y pagos.
 
 ## Documentación
-Lee primero `docs/README.md`. Contexto del negocio en `docs/01-contexto-negocio.md`; arquitectura MVC en `docs/02-arquitectura.md`; modelo de datos en `docs/03-modelo-datos.md`; plan de migración y avance por fases en `docs/04-plan-migracion.md`; despliegue Docker en `docs/05-despliegue.md`; diseño de la interfaz en `docs/06-diseno-ui.md`; revisión del mockup y brechas en `docs/07-revision-mockup.md`.
+Lee primero `docs/README.md`. Contexto del negocio en `docs/01-contexto-negocio.md`; arquitectura MVC en `docs/02-arquitectura.md`; modelo de datos en `docs/03-modelo-datos.md`; plan de migración y avance por fases en `docs/04-plan-migracion.md`; despliegue Docker en `docs/05-despliegue.md`; diseño de la interfaz en `docs/06-diseno-ui.md`.
 
 ## Revisión del código
 Todo el código que generes se entrega para revisión del usuario. **No ejecutes `git commit` ni `git push` en ningún caso.**
@@ -18,7 +18,6 @@ Todo el código que generes se entrega para revisión del usuario. **No ejecutes
 - Despliegue: Docker (ver `docs/05-despliegue.md`). **No hay PHP ni Composer en el host**: todo artisan/composer/test se ejecuta dentro de contenedores, vía `make ...` o `docker compose exec app ...`
 
 ## Diseño
-- **Fuente normativa:** `docs/06-diseno-ui.md` (sistema «Ritmo Andino Glow»). La revisión del mockup y sus brechas están en `docs/07-revision-mockup.md`.
 - **Mockup canónico:** Stitch “Plataforma Web Bafoldanz Academia” (`projects/9559637951038574277`), móvil 390 px, tema oscuro. Es referencia **visual/UX**, no especificación funcional ni de datos.
 - **Alcance:** el rediseño aplica al MVP interno. Landing pública, solicitudes/leads, danzas/elencos, salones y métricas académicas son **v1.1** y requieren aprobación antes de implementarse.
 - **Datos:** nunca copiar cifras, nombres, montos, sedes ni horarios de demostración del mockup. La UI usa datos de la BD.
