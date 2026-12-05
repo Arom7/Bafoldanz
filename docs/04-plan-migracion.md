@@ -101,16 +101,16 @@ Microdecisiones v1:
 - *Aceptación*: `make test` verde.
 
 **F2b — Tickets y asistencia** (`TicketService` + `AttendanceService`)
-- [ ] Migraciones nuevas para `tickets`, `attendance_corrections` y `attendance_types`, y ajuste de `attendances` (ticket, `record_kind`, `expired_at`, `makeup_status`, `makeup_attendance_id`); modelos y relaciones correspondientes.
+- [ ] Migraciones nuevas para `tickets` y `attendance_types`, y ajuste de `attendances` (ticket, `record_kind`, `expired_at`, `makeup_status`, `makeup_attendance_id`); modelos y relaciones correspondientes.
 - [ ] Alta de alumno crea su ticket con 13 clases en la misma transacción; `AttendanceTypeSeeder` carga los seis códigos y sus deltas.
 - [ ] Registrar una marca de clase por ticket y día; `P`, `F`, `R`, `H` descuentan 1 y `J`, `S` no descuentan; se rechaza cualquier operación que deje el saldo negativo, una `J` sin saldo y `P`/`F`/`H` sin una clase no reservada. `S` se permite con saldo 0.
-- [ ] Corregir una marca con `PATCH /attendance/{id}/correct`: actualiza la marca vigente y agrega una fila append-only a `attendance_corrections`.
+- [ ] Corregir una marca con `PATCH /attendance/{id}/correct`: actualiza la marca vigente y recalcula el saldo en la misma transacción.
 - [ ] Registrar `J` con una única reserva pendiente, validando el último pago vigente y que no exista otra `J` en ese intervalo. La `J` fija `expired_at = fecha + 15 días calendario`.
 - [ ] Registrar `R` antes de las 21:00 de `expired_at`, vinculada a la `J`; sin `R`, la tarea de las 21:00 crea la `F` de seguimiento y consume la clase reservada. Cada `J` admite un solo resultado.
-- [ ] Listado de asistencia del día con filtro de grupo y saldo del ticket; detalle de ticket con historial y correcciones.
+- [ ] Listado de asistencia del día con filtro de grupo y saldo del ticket; detalle de ticket con historial.
 - [ ] Tarea programada diaria a las 21:00 (`America/La_Paz`): cierra reposiciones vencidas y da de baja por inactividad a los 15 días sin una marca ni una renovación.
-- [ ] Tests de ticket, deltas, saldo cero, reserva, vencimiento, reposición, correcciones y baja automática.
-- *Aceptación*: un alumno nuevo recibe 13 clases; las marcas descuentan según su tipo; una `J` reserva una clase; una `R` la consume; sin `R` se genera una `F`; el saldo nunca queda negativo; una corrección conserva el valor anterior.
+- [ ] Tests de ticket, deltas, saldo cero, reserva, vencimiento, reposición y baja automática.
+- *Aceptación*: un alumno nuevo recibe 13 clases; las marcas descuentan según su tipo; una `J` reserva una clase; una `R` la consume; sin `R` se genera una `F`; el saldo nunca queda negativo.
 
 **F2c — Pagos + Dashboard** (`PaymentService`) — mayor valor de negocio, va primero entre los módulos operativos
 - [ ] Registrar mensualidad (monto = mensualidad vigente), unicidad alumno+mes sobre pagos vigentes, estado Pagado/Pendiente por mes seleccionado (`?month=`), historial, directora que cobra obligatoria.

@@ -81,7 +81,6 @@ app/
 │   ├── Registration.php
 │   ├── Payment.php
 │   ├── Attendance.php
-│   ├── AttendanceCorrection.php
 │   ├── AttendanceType.php
 │   ├── Ticket.php
 │   └── Movement.php
@@ -131,7 +130,7 @@ resources/js/
 7. **Frontend desacoplado por pantalla**: JS modular por vista; prohibido centralizar lógica de módulos en un único archivo gigante.
 8. **Blade sin lógica de negocio**: Blade renderiza; Services deciden reglas y resultados.
 9. **Operaciones de ticket atómicas**: alta de alumno + ticket, renovación, anulación, marcas y correcciones modifican el saldo en una transacción; nunca se permite un saldo negativo.
-10. **Auditoría de asistencia**: las correcciones actualizan la marca vigente y agregan una fila a `attendance_corrections`; no se elimina el historial.
+10. **Corrección de asistencia**: la corrección actualiza la marca vigente y recalcula el saldo en una transacción; no se conserva historial de marcas.
 
 ## Rutas previstas (v1)
 

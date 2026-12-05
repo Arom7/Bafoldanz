@@ -310,26 +310,6 @@ Marcas de asistencia y resultados de seguimiento de las justificaciones.
 - `expired_at` y `makeup_status` solo aplican a `J`; `makeup_attendance_id` solo aplica a `R` o a la `F` de seguimiento. Para los demás tipos esos campos son `NULL`.
 - La unicidad de `makeup_attendance_id` garantiza que cada `J` tenga como máximo un resultado vinculado (`R` o `F`).
 
-#### attendance_corrections
-Historial append-only de correcciones manuales de una marca o de su seguimiento.
-
-| Columna | Tipo | Notas |
-|---|---|---|
-| id | bigint unsigned PK | |
-| attendance_id | bigint unsigned FK → attendances | `restrict` delete / `cascade` update |
-| old_attendance_type_code | char(1) nullable FK → attendance_types.code | valor anterior; `NULL` si no aplica |
-| new_attendance_type_code | char(1) FK → attendance_types.code | valor nuevo |
-| old_expired_at | date nullable | vencimiento anterior, si aplica |
-| new_expired_at | date nullable | vencimiento nuevo, si aplica |
-| old_makeup_status | enum(pending, completed, expired, cancelled) nullable | estado anterior de una `J`, si aplica |
-| new_makeup_status | enum(pending, completed, expired, cancelled) nullable | estado nuevo de una `J`, si aplica |
-| changed_at | timestamp | fecha del cambio |
-| index | (attendance_id, changed_at) | consulta del historial |
-
-- La marca vigente vive en `attendances`; cada corrección conserva el valor anterior y el nuevo.
-- Las correcciones solo las realizan las directoras, por lo que no se agrega `created_by`/`updated_by`.
-- La tabla es **append-only**: no se actualiza ni se elimina una corrección.
-
 #### attendance_types
 Catálogo de tipos de asistencia.
 
@@ -375,8 +355,6 @@ students     1─1 registrations       (un alumno, un grupo; unique student_id)
 students     1─1 tickets             (un alumno, un ticket; unique student_id)
 tickets      1─n attendances         (unique: ticket_id + date + record_kind)
 attendance_types 1─n attendances     (attendance_type_code)
-attendances  1─n attendance_corrections (historial append-only de correcciones)
-attendance_types 1─n attendance_corrections (old/new_attendance_type_code)
 attendances  0..1─1 attendances      (R/F de seguimiento → J; unique makeup_attendance_id)
 branches     1─n groups 1─n registrations
 students     1─n payments            (index: student_id + month; unicidad de pagos vigentes en el Service)
@@ -391,7 +369,6 @@ users        1─n movements           (director_id, created_by, voided_by)
 - `payments`: índice `(student_id, month)` **sin unique** — la unicidad de "un pago vigente por alumno y mes" se valida en el Service contra registros no anulados. Índice adicional por `month`.
 - `tickets`: unique `student_id`.
 - `attendances`: unique `(ticket_id, date, record_kind)`, unique `makeup_attendance_id`, índice por `date` e índice por `attendance_type_code`.
-- `attendance_corrections`: índice `(attendance_id, changed_at)`.
 - `attendance_types`: PK `code`; `name` unique.
 - `movements`: índice por `date`.
 - `branches`, `group_types`: `name` unique.
@@ -408,7 +385,7 @@ users        1─n movements           (director_id, created_by, voided_by)
 4. **Límite por pago:** no puede existir otra `J` desde el último pago vigente con `paid_at <=` fecha de la falta hasta esa fecha. Si no existe un pago vigente elegible, la `J` se rechaza. El caso de pagos adelantados queda fuera de v1.
 5. **Vencimiento:** `expired_at = fecha de la falta + 15 días calendario`. Una `R` se acepta con `R.date <= expired_at`, siempre que se registre antes de las 21:00 de ese día. Si no existe `R`, a las 21:00 se crea una `F` de seguimiento con fecha `expired_at`, `record_kind = followup`, vinculada a la `J`, y la reserva pasa a `expired`.
 6. **Resultado único:** cada `J` puede tener a lo sumo una `R` o una `F` de seguimiento vinculada. Esa relación se guarda mediante `makeup_attendance_id`.
-7. **Correcciones:** la marca vigente se actualiza en `attendances` y cada cambio queda en `attendance_corrections`; no se borra el historial. Solo hay una marca de clase (`session`) por ticket y día. Si una corrección cambia una `J` por otro tipo, la reserva se cierra y el saldo se recalcula en la misma transacción.
+7. **Correcciones:** la marca vigente se actualiza directamente en `attendances` y el saldo se recalcula en la misma transacción. Solo hay una marca de clase (`session`) por ticket y día. Si una corrección cambia una `J` por otro tipo, la reserva se cierra y el saldo se recalcula en la misma transacción.
 8. **Baja por inactividad:** si no existe una nueva marca ni una renovación en 15 días calendario desde la última marca o renovación, el alumno pasa a `active = false`, `retired_at = fecha de ejecución` y `credits_balance = 0`. Las `F` de seguimiento no cuentan como nueva marca. La fecha de referencia se obtiene del máximo entre las marcas de clase y `payments.paid_at` (pago vigente); si el ticket aún no tiene ninguna, se usa `enrolled_at`.
 9. **Renovación:** cada pago vigente suma 13 clases una sola vez. La reactivación agrega el pago y las 13 clases en una sola operación.
 10. **Anulación de pago:** deja el ticket en 0, cierra una `J` pendiente con `cancelled`, da de baja al alumno y no genera una `F` automática.
