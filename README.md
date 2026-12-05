@@ -11,7 +11,6 @@ Stack: PHP 8.4 + Laravel 13 + Blade + MySQL (Eloquent), diseño mobile-first con
 - Plan de migración y avance: [`docs/04-plan-migracion.md`](docs/04-plan-migracion.md)
 - Despliegue: [`docs/05-despliegue.md`](docs/05-despliegue.md)
 - Diseño UI: [`docs/06-diseno-ui.md`](docs/06-diseno-ui.md)
-- Revisión del mockup: [`docs/07-revision-mockup.md`](docs/07-revision-mockup.md)
 
 ## Entorno local
 

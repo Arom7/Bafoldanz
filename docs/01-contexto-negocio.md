@@ -4,15 +4,15 @@ Sistema de **control de asistencia y pagos** para una academia de danza (BAFOLDA
 
 ## Alcance v1 y relación con el mockup
 
-El MVP sigue siendo la **app interna** de las dos directoras: alumnos, asistencia, pagos, finanzas, dashboard y login. El mockup de Stitch **“Plataforma Web Bafoldanz Academia”** aporta la **dirección visual y UX** (sistema «Ritmo Andino Glow»), pero también explora módulos públicos que **no forman parte de v1**: landing, clase demostrativa, solicitudes/leads, danzas/elencos, salones y métricas académicas. Esos módulos quedan documentados como **v1.1** en `04-plan-migracion.md` y `07-revision-mockup.md`.
+El MVP sigue siendo la **app interna** de las dos directoras: alumnos, tickets de clases, asistencia, pagos, finanzas, dashboard y login. El mockup de Stitch **“Plataforma Web Bafoldanz Academia”** aporta la **dirección visual y UX** , pero también explora módulos públicos que **no forman parte de v1**: landing, clase demostrativa, solicitudes/leads, danzas/elencos, salones y métricas académicas. Esos módulos quedan documentados como **v1.1** en `04-plan-migracion.md`.
 
-El mockup **no redefine reglas de negocio, catálogos ni el modelo de datos**. Si hay conflicto entre un dato del mockup (sedes, montos, horarios, estados) y los documentos 01/03, mandan los documentos.
+El mockup **no redefine reglas de negocio, catálogos ni el modelo de datos**. Si hay conflicto entre un dato del mockup.
 
 ## Requisitos no funcionales
 
-- **Diseño mobile-first**: la app se usa principalmente en el navegador de Safari, pero debe funcionar en Chrome y Brave. La identidad vigente es **«Ritmo Andino Glow»** (tema oscuro, acento magenta, Montserrat + Plus Jakarta Sans, tarjetas de vidrio, navegación inferior con `safe-area`). En escritorio se adapta con media queries. Los tokens y componentes están en `06-diseno-ui.md`; la revisión del mockup, en `07-revision-mockup.md`.
+- **Diseño mobile-first**: la app se usa principalmente en el navegador de Safari, pero debe funcionar en Chrome y Brave. La identidad vigente es **«Ritmo Andino Glow»** (tema oscuro, acento magenta, Montserrat + Plus Jakarta Sans, tarjetas de vidrio, navegación inferior con `safe-area`). En escritorio se adapta con media queries. Los tokens y componentes están en `06-diseno-ui.md`.
 - **Zona horaria y locale**: `APP_TIMEZONE=America/La_Paz` y `app.locale=es`. Un "mes" o un "día" siempre se calcula en hora de Bolivia, nunca en UTC.
-- **Dos directoras**: el negocio funciona con exactamente dos directoras (el reparto es 50/50). Existen como usuarios del sistema (`users` con flag `is_director`) para identificar quién realizó una salida y para el reparto.
+- **Dos directoras**: el negocio funciona con exactamente dos directoras. Existen como usuarios del sistema (`users` con flag `is_director`) para identificar quién realizó una salida y para el reparto.
 - **Acceso**: las directoras son las únicas que pueden realizar todas las funciones descritas (rol `admin` de spatie).
 
 ## Sucursales y grupos
@@ -37,20 +37,51 @@ En la interfaz se les llama "bailarines"; en el código, `Student` (glosario en 
   - `active = false`, `is_promo = false`, se registra `retired_at`.
   - El retiro es lógico: los datos del alumno se conservan.
   - No se elimina el registro del alumno (borrado administrativo es otra cosa, ver modelo de datos).
-- Al **reactivar**: la tarifa y la promoción se renegocian manualmente (el formulario exige mensualidad), `active = true`, `enrolled_at` pasa a ser la fecha de reactivación y `retired_at` se limpia. Se actualiza el grupo de su inscripción. No se recupera automáticamente la promoción.
+  - Si existe una `J` pendiente, se cierra sin generar una `F` automática.
+- Al **reactivar**: la tarifa y la promoción se renegocian manualmente (el formulario exige mensualidad), `active = true`, `enrolled_at` pasa a ser la fecha de reactivación y `retired_at` se limpia. Se actualiza el grupo de su inscripción y se registra el pago de renovación en la misma acción, que carga 13 clases nuevas al ticket. No se recupera automáticamente la promoción.
 - **Edición**: se puede editar un alumno (nombre, grupo, mensualidad, día de pago, promo). Cambiar de grupo actualiza su inscripción; no se guarda historial de grupos.
 - La baja y el alta definen la ventana de cobro: un mes solo es "pendiente" para un alumno si cae entre `enrolled_at` y (si retiró) `retired_at`. Los meses anteriores al alta o posteriores al retiro no generan deuda.
 
+## Tickets
+
+- Cada alumno tiene un **único ticket de control** con su saldo de clases y su historial de asistencias.
+- El ticket se crea en la misma transacción que el alta del alumno (`student` + `registration` + `ticket`) y **inicia con 13 clases**.
+- `credits_balance` es el saldo persistido y la **fuente de verdad** del ticket. El saldo nunca es negativo; con saldo 0 no se pueden registrar marcas que consumen (`P`, `F`, `R`, `H`) ni una `J`, hasta renovar. `P`, `F` y `H` requieren una clase **no reservada**; `R` consume la clase reservada por la `J` que repone. `S` puede registrarse con saldo 0 porque no consume ni reserva.
+- La clase reservada por una falta justificada (`J`) permanece dentro de `credits_balance` y solo la consumen la `R` o la `F` de seguimiento que resuelven esa `J`; mientras esté pendiente, no puede usarse por otra marca.
+- Las asistencias son el historial de marcas del ticket y sus correcciones. El saldo debe cuadrar con las operaciones que lo modifican (clases iniciales, renovaciones, marcas con descuento y ajustes de baja).
+- Al **dar de baja** se conserva el ticket y su historial, pero el saldo queda en **0**. Al **reactivar** se conserva el mismo ticket y se cargan **13 clases nuevas**. La separación del historial por reincorporación queda para una versión posterior.
+- La **baja automática** se registra con `active = false` y `retired_at` igual a la fecha en que se ejecuta. El saldo también queda en 0.
+- El plazo de baja se reinicia con cualquier marca de clase (`session`) o con una renovación. Si no ocurre ninguna de las dos en **15 días calendario** desde la última marca, renovación o —si aún no hay ninguna— desde `enrolled_at`, el alumno pasa a baja automática. Las `F` de seguimiento generadas por el vencimiento de una `J` **no** cuentan como una marca nueva para este plazo.
+
 ## Asistencia
 
-- Un registro por alumno por día (se sobrescribe si se vuelve a registrar el mismo día).
-- Marcas (códigos):
-  - `P` — Presente
-  - `F` — Falta injustificada
-  - `J` — Falta justificada
-  - `R` — Reposición
-  - `H` — Feriado
-  - `S` — Suspendida por academia
+- Las asistencias se registran como historial con el tipo de marca:
+  - `P` — Presente (-1 clase)
+  - `F` — Falta injustificada (-1 clase)
+  - `J` — Falta justificada (0 clases; reserva 1 mientras está pendiente)
+  - `R` — Reposición (-1)
+  - `H` — Feriado (-1 clase)
+  - `S` — Suspendida por academia (0 clases)
+- Un alumno no puede tener más de una marca de clase (`session`) registrada por día. Si se corrige una marca, se conserva la marca vigente del día y un historial append-only con el valor anterior, el nuevo y la fecha del cambio. Las correcciones solo las realizan las directoras.
+- El flujo de falta justificada es especial:
+  - Para registrar una `J` se revisa el último pago vigente cuya `paid_at` sea anterior o igual a la fecha de la falta. Si no existe un pago elegible, no se permite la `J`.
+  - No debe existir otra `J` desde ese pago hasta la fecha de la falta: se permite **una falta justificada por pago**. Además, solo puede haber **una `J` pendiente** por alumno.
+  - La `J` requiere al menos una clase disponible (`credits_balance >= 1`) y que no exista otra `J` pendiente; no descuenta el saldo en ese momento.
+  - La `J` vence a los **15 días calendario** contados desde la fecha de la falta. `expired_at` guarda esa fecha límite.
+  - La reposición `R` se acepta hasta **antes de las 21:00** de `expired_at` (`R.date <= expired_at`). La `R` referencia la `J` que repone y consume la clase reservada.
+  - Si no existe una `R` al ejecutarse el corte, el sistema registra una `F` de seguimiento con la fecha de `expired_at`, vinculada a la `J` original. Esa `F` descuenta la clase reservada y no cuenta como nueva marca para la baja automática.
+  - Cada `J` admite como máximo un resultado vinculado: una `R` o una `F` de seguimiento, según corresponda.
+- La anulación de un pago cierra cualquier `J` pendiente sin generar una `F` automática. Esa justificación queda cancelada y el historial conserva el cierre.
+- El proceso de vencimiento se ejecuta diariamente a las **21:00 de `America/La_Paz`**; a esa misma hora se evalúan las bajas automáticas.
+
+## Renovación
+
+- La renovación se registra con un pago (`paid_at` = fecha del cobro, `amount` = mensualidad vigente del alumno). Al completarse, el ticket suma **13 clases nuevas** al saldo existente.
+- Ejemplo: si el alumno tiene 2 clases y renueva, el ticket queda con 15 clases. Solo se suman los 13 créditos una vez por pago.
+- La **reactivación incluye el pago** y la carga de 13 clases en una sola operación; no se debe sumar dos veces por separado.
+- Al **anular un pago** por reembolso, el sistema deja el saldo del ticket en **0**, cierra la `J` pendiente si existe y da de baja al alumno. El importe del reembolso se calcula manualmente revisando las clases tomadas después del pago; el sistema no calcula el monto.
+- Para volver a activar al alumno después de una anulación se debe usar la **reactivación**, que registra el nuevo pago y suma 13 clases.
+- El tratamiento especial de **pagos adelantados** queda fuera del alcance de esta fase; se documentará y probará el flujo normal de una `J` por pago y una `J` pendiente como máximo.
 
 ## Pagos / mensualidades
 
@@ -60,7 +91,7 @@ En la interfaz se les llama "bailarines"; en el código, `Student` (glosario en 
 - **Un solo pago vigente por alumno y mes**.
 - Estado por mes: **Pagado / Pendiente**.
 - Al cobrar se registran automáticamente la fecha del cobro y la **directora que cobró** (obligatoria). El alumno pasa al estado "Pagado" del mes correspondiente.
-- **Anulación**: se puede anular un pago registrado por error, con registro de quién y cuándo anuló (y un motivo opcional). Tras anular, el mes vuelve a estar "pendiente" y se puede volver a cobrar.
+- **Anulación**: se puede anular un pago registrado por error, con registro de quién y cuándo anuló (y un motivo opcional). Tras anular, el mes deja de estar pagado; como la anulación da de baja al alumno, el nuevo cobro se hace mediante la reactivación. El mes anulado solo aparece como pendiente si queda dentro de la ventana de cobro.
 - Nota del negocio: el campo `payment_day` (día de pago) aún no dispara alertas automáticas; en v1 alimenta la vista de alertas ("vence el día X").
 
 ## Finanzas / Caja

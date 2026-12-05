@@ -2,11 +2,10 @@
 
 > **Sistema visual vigente:** «Ritmo Andino Glow» / «Neon Glow».
 > **Fuente canónica:** proyecto Stitch **“Plataforma Web Bafoldanz Academia”** (`projects/9559637951038574277`), tema `Ritmo Andino Glow`, actualizado el **2026-11-23**.
-> **Revisión completa del mockup:** `07-revision-mockup.md`.
 >
 > Este documento **sustituye por completo** la guía anterior basada en la demo clara con barra arcoíris, tipografía Georgia y fondo `#f7f8fc`. Esos tokens quedan **obsoletos**: no deben reutilizarse en vistas nuevas.
 >
-> **Alcance:** esta guía rige el rediseño visual del MVP interno (Alumnos, Asistencia, Pagos, Finanzas, Dashboard y login). La landing pública, las solicitudes/leads, los elencos/danzas y los salones que aparecen en el mockup son **módulos futuros (v1.1)** y no forman parte de v1; ver la matriz de brechas en `07-revision-mockup.md`.
+> **Alcance:** esta guía rige el rediseño visual del MVP interno (Alumnos, Asistencia, Pagos, Finanzas, Dashboard y login). La landing pública, las solicitudes/leads, los elencos/danzas y los salones que aparecen en el mockup son **módulos futuros (v1.1)** y no forman parte de v1.
 
 ## 1. Principios de diseño
 
@@ -303,15 +302,25 @@ Patrón extrapolado del mockup (no hay pantalla específica):
 5. Paginación server-side fija de 10, conservando filtros.
 6. Estado vacío con CTA de alta.
 
-### 5.4 Asistencia
+### 5.4 Asistencia y tickets
 
 Patrón extrapolado (el mockup no la incluye):
 
 1. Título «Asistencia» + fecha (por defecto hoy en La Paz) + filtro de grupo.
-2. Resumen del día: presentes, faltas, justificadas.
-3. Filas de bailarines con seis botones de marca `P F J R H S`; el seleccionado se rellena con su color semántico (P cian, F danger, J ámbar, R violeta, H neutro, S muted).
-4. CTA «Guardar asistencia»; toast «Asistencia registrada».
-5. Estado vacío si no hay bailarines en el grupo.
+2. Resumen del día: presentes, faltas, justificadas, reposiciones pendientes y alumnos sin clases disponibles.
+3. Filas de bailarines con su **saldo del ticket** y estado: «Disponible», «1 clase reservada por J» o «Sin clases · renovar». El saldo incluye la clase reservada; la interfaz debe mostrar las clases libres (`credits_balance - 1` con `J` pendiente) y señalar que la reservada se consume con `R`.
+4. Seis botones de marca `P F J R H S`; el seleccionado se rellena con su color semántico (P cian, F danger, J ámbar, R violeta, H neutro, S muted). Con saldo 0 se deshabilitan `P`, `F`, `R`, `H` y `J`; `S` permanece disponible porque no consume. Con una `J` pendiente, `P`, `F` y `H` solo se habilitan si queda al menos una clase libre (`credits_balance >= 2`), `J` se deshabilita y `R` se habilita para consumir la clase reservada (muestra su fecha límite).
+5. Al elegir `J` se muestra el vencimiento (`expired_at`) y la reserva de una clase. Al elegir `R` se selecciona la `J` que se repone y se advierte si el corte de las 21:00 ya pasó.
+6. CTA «Guardar asistencia»; toast «Asistencia registrada». Si la marca existía, se ofrece «Corregir» con confirmación y se conserva el historial.
+7. Estado vacío si no hay bailarines en el grupo o si todos están sin saldo.
+
+### 5.4.1 Detalle del ticket
+
+1. Encabezado con nombre del bailarín, grupo y saldo actual.
+2. Estado de la renovación y aviso si está cerca de la baja automática (15 días sin una marca ni una renovación).
+3. Historial cronológico: fecha, marca, si fue corrección, y para `J` el estado de la reserva y su vencimiento.
+4. Sección de correcciones con valor anterior, valor nuevo y fecha, sin mostrar quién la realizó.
+5. Acción «Registrar renovación» que lleva al cobro; no modifica créditos directamente.
 
 ### 5.5 Pagos
 
@@ -348,13 +357,14 @@ Patrón extrapolado:
 | Formulario | `Sucursal` · `Grupo` · `Mensualidad (Bs.)` · `Día de cobro mensual` · `¿Aplica tarifa con promoción?` · `Monto (Bs.)` |
 | Pagos | `Registrar mensualidad completa` · `Medio de pago` · `Mes que se paga` · `Anular pago` |
 | Finanzas | `Registrar salida` · `Concepto` · `Monto (Bs.)` · `Directora` · `Reserva para caja chica (Bs.)` · `Cierre del mes` |
-| Asistencia | `Guardar asistencia` · `P · Presente` · `F · Falta injustificada` · `J · Falta justificada` · `R · Reposición` · `H · Feriado` · `S · Suspendida por academia` |
+| Asistencia | `Guardar asistencia` · `Corregir` · `P · Presente` · `F · Falta injustificada` · `J · Falta justificada` · `R · Reposición` · `H · Feriado` · `S · Suspendida por academia` |
+| Tickets | `Saldo de clases` · `Clase reservada` · `Sin clases · renovar` · `Vence el` · `Historial del ticket` · `Renovación` |
 | Estados | `Pagado` (alias visual `Al día`) · `Pendiente` · `Anulado` · `Activo` · `Retirado` |
 | Acciones | `Editar` · `Retirar` · `Reactivar` · `Cobrar` · `Anular` · `Ver todos` |
-| Toasts de éxito | `Bailarín agregado` · `Bailarín actualizado` · `Asistencia registrada` · `Pago completo registrado` · `Pago anulado` · `Salida registrada` · `Salida anulada` |
-| Toasts de error | `Registra primero un bailarín` · `Esta mensualidad ya está registrada` · `No se pudo guardar` |
-| Vacíos | `Sin bailarines` · `Aún no hay asistencias` · `Sin pagos este mes` · `No hay pendientes` · `Sin movimientos en este periodo` |
-| Ayudas | `Solo pagos completos · Sin abonos · Efectivo o QR.` · `Una caja general · Salidas con su concepto · Reparto 50/50.` · `Cada bailarín puede tener una tarifa promocional permanente mientras permanezca activo.` |
+| Toasts de éxito | `Bailarín agregado` · `Bailarín actualizado` · `Asistencia registrada` · `Asistencia corregida` · `Renovación registrada` · `Pago completo registrado` · `Pago anulado` · `Salida registrada` · `Salida anulada` |
+| Toasts de error | `Registra primero un bailarín` · `Esta mensualidad ya está registrada` · `Sin clases disponibles` · `Ya existe una falta justificada pendiente` · `La reposición ya venció` · `No se pudo guardar` |
+| Vacíos | `Sin bailarines` · `Aún no hay asistencias` · `Sin clases disponibles` · `Sin pagos este mes` · `No hay pendientes` · `Sin movimientos en este periodo` |
+| Ayudas | `Solo pagos completos · Sin abonos · Efectivo o QR.` · `Una caja general · Salidas con su concepto · Reparto 50/50.` · `Cada bailarín puede tener una tarifa promocional permanente mientras permanezca activo.` · `La falta justificada reserva una clase hasta 15 días calendario.` |
 
 Reglas de copy:
 
@@ -458,4 +468,4 @@ Quedan prohibidos en código nuevo:
 
 ## 9. Fuera de alcance v1
 
-El mockup también propone landing pública, formulario de clase de prueba, solicitudes/leads, danzas/elencos, salones en vivo, aforo, asistencia semanal, avance curricular, becas, testimonios y WhatsApp. **No se implementan en v1.** Su análisis, datos placeholder y decisión de aplazamiento están en `07-revision-mockup.md`.
+El mockup también propone landing pública, formulario de clase de prueba, solicitudes/leads, danzas/elencos, salones en vivo, aforo, asistencia semanal, avance curricular, becas, testimonios y WhatsApp. **No se implementan en v1.** Su análisis, datos placeholder y decisión de aplazamiento.
