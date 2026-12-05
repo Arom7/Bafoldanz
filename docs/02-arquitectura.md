@@ -199,7 +199,6 @@ Resumen en `Agents.md` (reglas del proyecto). Puntos clave:
 - Mobile-first: todo diseño de vista se prueba primero en móvil (390 px, nav inferior); tokens y componentes en `06-diseno-ui.md`. El tema es **solo oscuro** en v1.
 - Tests en `tests/Feature` (endpoints) y `tests/Unit` (services), archivo `NombreTest.php`.
 - Todo endpoint nuevo o modificado debe tener un test.
-- No editar migraciones ya aplicadas: crear una nueva.
 - No leer ni modificar `.env` (usar `.env.example`).
 - Actualizar el README si cambian rutas.
 - **El código se entrega para revisión: no se ejecutan `git commit` ni `git push`** (los decide el usuario tras revisar).

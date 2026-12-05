@@ -43,7 +43,6 @@ Todo el código que generes se entrega para revisión del usuario. **No ejecutes
 - No instales dependencias nuevas sin avisar (incluido Tailwind; el CSS es propio)
 - No copies datos placeholder ni textos de demostración del mockup
 - No implementes módulos v1.1 (landing, leads, elencos, salones) sin aprobación explícita
-- No edites migraciones ya existentes; crea una nueva
 - No leas, muestres ni modifiques `.env` usa `.env.example`
 - No pongas lógica de negocio ni consultas Eloquent en los controladores
 - No ejecutes comandos destructivos sobre la base de datos (`migrate:fresh`, `db:wipe`, etc.); los tests usan una BD separada `bafoldanz_test`
