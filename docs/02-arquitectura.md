@@ -8,7 +8,7 @@
 - **Roles y permisos**: `spatie/laravel-permission` (en v1 solo existe el rol `admin` para las directoras).
 - **PDF (v1.1)**: `barryvdh/laravel-dompdf`.
 - **Assets**: Vite solo para CSS/JS básicos (**autocompletar la mensualidad al elegir el grupo según su sucursal** — Centro 120 / Norte 60 — y mantener la selección en los selects al recargar). No hay framework de frontend SPA.
-- **Diseño mobile-first**: la UI sigue el sistema **«Ritmo Andino Glow»** del mockup Stitch (tema oscuro, acento magenta, Montserrat + Plus Jakarta Sans, tarjetas de vidrio, `safe-area`, nav inferior), pensada para iPhone y adaptable a escritorio. Los tokens, componentes y copys están en `06-diseno-ui.md`; la revisión del mockup y las brechas, en `07-revision-mockup.md`.
+- **Diseño mobile-first**: la UI sigue el sistema **«Ritmo Andino Glow»** del mockup Stitch (tema oscuro, acento magenta, Montserrat + Plus Jakarta Sans, tarjetas de vidrio, `safe-area`, nav inferior), pensada para iPhone y adaptable a escritorio. Los tokens, componentes y copys están en `06-diseno-ui.md`.
 - **Tests**: PHPUnit. **Estilo de código**: Laravel Pint (PSR-12).
 
 ## Arquitectura frontend (normativa v1)
@@ -62,11 +62,13 @@ app/
 │   │   ├── AttendanceController.php
 │   │   ├── PaymentController.php
 │   │   ├── FinanceController.php
+│   │   ├── TicketController.php
 │   │   └── DashboardController.php
 │   ├── Requests/        # Form Requests: validación de entrada
 │   │   ├── StoreStudentRequest.php
 │   │   ├── UpdateStudentRequest.php
 │   │   ├── StoreAttendanceRequest.php
+│   │   ├── CorrectAttendanceRequest.php
 │   │   ├── StorePaymentRequest.php
 │   │   └── StoreMovementRequest.php
 │   └── Middleware/      # auth (sesión), role (spatie)
@@ -79,17 +81,22 @@ app/
 │   ├── Registration.php
 │   ├── Payment.php
 │   ├── Attendance.php
+│   ├── AttendanceCorrection.php
+│   ├── AttendanceType.php
+│   ├── Ticket.php
 │   └── Movement.php
 ├── Services/            # LÓGICA DE NEGOCIO (aquí vive todo lo importante)
 │   ├── StudentService.php
 │   ├── AttendanceService.php
 │   ├── PaymentService.php
+│   ├── TicketService.php
 │   └── FinanceService.php
+├── Console/Commands/    # cierre de J y baja automática a las 21:00
 └── ... (Providers, etc.)
 
 database/
 ├── migrations/          # Esquema de tablas
-├── seeders/             # DatabaseSeeder (catálogos) + DirectorSeeder + DemoStudentsSeeder (solo dev)
+├── seeders/             # DatabaseSeeder (catálogos + directoras + tipos de asistencia) + DemoStudentsSeeder (solo dev)
 └── factories/           # Datos de prueba para tests
 
 resources/views/         # Vistas Blade
@@ -99,6 +106,7 @@ resources/views/         # Vistas Blade
 ├── dashboard/              # Inicio (stats + alertas)
 ├── students/               # Listado, formularios
 ├── attendance/
+├── tickets/
 ├── payments/
 └── finance/
 
@@ -122,6 +130,8 @@ resources/js/
 6. **Listados server-side**: filtros, búsqueda, orden y paginación siempre en backend.
 7. **Frontend desacoplado por pantalla**: JS modular por vista; prohibido centralizar lógica de módulos en un único archivo gigante.
 8. **Blade sin lógica de negocio**: Blade renderiza; Services deciden reglas y resultados.
+9. **Operaciones de ticket atómicas**: alta de alumno + ticket, renovación, anulación, marcas y correcciones modifican el saldo en una transacción; nunca se permite un saldo negativo.
+10. **Auditoría de asistencia**: las correcciones actualizan la marca vigente y agregan una fila a `attendance_corrections`; no se elimina el historial.
 
 ## Rutas previstas (v1)
 
@@ -137,18 +147,23 @@ GET    /students/create                   # formulario de alta
 POST   /students                          # crear
 GET    /students/{id}/edit                # formulario de edición
 PUT    /students/{id}                     # actualizar (nombre, grupo, sucursal, fee, día, promo)
-PATCH  /students/{id}/toggle              # retirar / reactivar
-GET    /attendance                        # listado últimos 30
-POST   /attendance                        # registrar (update-or-create por alumno+fecha)
+PATCH  /students/{id}/toggle              # retirar / reactivar (reactivar exige pago y suma 13 clases)
+GET    /attendance                        # asistencia del día + filtro de grupo + saldo del ticket
+POST   /attendance                        # registrar una marca de clase (una session por ticket+día)
+PATCH  /attendance/{id}/correct           # corregir una marca y guardar historial append-only
+GET    /tickets                           # listado de tickets con saldo y estado
+GET    /tickets/{id}                      # detalle: saldo, marcas, J pendientes y correcciones
 GET    /payments                          # estado por mes (?month=) + listado últimos 30
-POST   /payments                          # registrar mensualidad
-PATCH  /payments/{id}/void                # anular pago (auditoría: quién, cuándo, motivo opcional)
+POST   /payments                          # registrar mensualidad; suma 13 clases al ticket
+PATCH  /payments/{id}/void                # anular pago: saldo 0, cierra J pendiente y da de baja
 GET    /finance                           # totales por rango + reparto 50/50 + listado de salidas
 POST   /finance/movements                 # registrar salida (concepto, monto, fecha, directora opcional)
 PATCH  /finance/movements/{id}/void       # anular movimiento (auditoría)
 ```
 
 (En v1 los catálogos `branches`, `group_types` y `groups` se cargan con **seeders**; su CRUD administrable va en v1.1 — ver `04-plan-migracion.md`.)
+
+**Tareas programadas:** a las 21:00 de `America/La_Paz` se ejecutan, como operaciones idempotentes, el cierre de reposiciones vencidas (`AttendanceService`) y la baja automática por inactividad (`StudentService`). El cierre de vencimientos se procesa **antes** de las bajas para resolver cualquier `J` pendiente. Ambas viven en comandos de `app/Console/Commands` y se registran en el scheduler; no usan colas ni supervisor. La renovación de 13 clases forma parte de `PaymentService`/`TicketService` y no de la tarea de baja.
 
 ## Glosario (negocio ↔ código)
 
@@ -159,7 +174,13 @@ PATCH  /finance/movements/{id}/void       # anular movimiento (auditoría)
 | Tarifa promocional permanente | `is_promo` |
 | Retirar / reactivar | toggle (`active`, `retired_at`, `enrolled_at`) |
 | Anular | void (`voided_at`, `voided_by`) |
-| Marca de asistencia | attendance `code` |
+| Ticket de clases | Ticket (`credits_balance`) |
+| Saldo de clases | `Ticket.credits_balance` (incluye la clase reservada por una `J`) |
+| Marca de asistencia | attendance `attendance_type_code` |
+| Falta justificada pendiente | attendance `J` con `makeup_status = pending` |
+| Reposición | attendance `R` con `makeup_attendance_id` → `J` |
+| Renovación | pago + 13 créditos vía `PaymentService`/`TicketService` |
+| Baja automática | `active = false` + `retired_at` a los 15 días sin marca ni renovación |
 | Inscripción | Registration |
 | Sucursal | Branch |
 | Tipo de grupo | GroupType |

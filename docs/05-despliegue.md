@@ -71,6 +71,7 @@ Detalles:
 | `app` | build stage `prod`, entrypoint de producción | ninguno | `php-fpm` en 9000 interno; `APP_ENV=production`, `APP_DEBUG=false` |
 | `mysql` | `mysql:8.0` + volumen nombrado `dbdata_prod` | **ninguno** | no publica puerto al host; credenciales solo por `.env` |
 | `backup` | `mysql:8.0` reutilizando la misma imagen (solo cliente mysql) + `docker/backup/entry.sh` | ninguno | mysqldump programado; escribe a un volumen `backups` (ver sección Backups) |
+| `scheduler` | misma imagen `app`, stage `prod` | ninguno | ejecuta `php artisan schedule:work` para vencimientos y bajas automáticas a las 21:00 de `America/La_Paz` |
 
 Detalles:
 
@@ -78,7 +79,7 @@ Detalles:
 - `composer install --no-dev --optimize-autoloader`; `npm run build` en el build-stage.
 - Healthchecks en `app` y `mysql`; `restart: unless-stopped` en todos.
 - TLS/HTTPS: lo maneja un **reverse proxy externo** al compose (recomendado si el servidor ya tiene uno; si no, se puede agregar Caddy/Traefik como servicio adicional más adelante). El hosting de producción está **pendiente de definir** (ver Decisiones).
-- Scheduler (`schedule:run`): **fuera del MVP** — en v1 no hay tareas programadas y supervisor quedó descartado para evitar contradicciones en el entrypoint. Cuando se necesite (v1.1), se agregará como un contenedor/servicio aparte que corra solo el scheduler, no dentro de `app`.
+- **Scheduler:** hay un servicio `scheduler` separado que ejecuta `php artisan schedule:work`. No va dentro de `app` ni usa supervisor. Es necesario para cerrar reposiciones vencidas y aplicar bajas automáticas a las 21:00 de `America/La_Paz` (ver `02-arquitectura.md`).
 - Queues: no hay en v1.
 
 ## Entrypoint (docker/entrypoint.sh)
@@ -90,11 +91,19 @@ Flujo según entorno:
 2. `php artisan migrate --force` (idempotente; **nunca** `migrate:fresh`, regla del proyecto).
 3. `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
 4. Ajuste idempotente de dueño de `storage/` y `bootstrap/cache/` a `1000:1000` (solo si hace falta).
-5. `exec php-fpm` (queda como PID 1). Sin supervisor ni schedulers en el MVP.
+5. `exec php-fpm` (queda como PID 1). El scheduler no corre aquí: tiene su propio contenedor (ver sección Scheduler).
 
 **Desarrollo**
 1. Si no existe `.env`: avisar y abortar con mensaje claro (el `.env` lo crea el usuario con `make setup`).
 2. `exec php artisan serve --host=0.0.0.0 --port=8000`.
+
+## Scheduler (vencimientos y bajas)
+
+- El contenedor `scheduler` usa la misma imagen y código que `app`, sin puertos publicados y con `restart: unless-stopped`.
+- Comando: `php artisan schedule:work`. El schedule del proyecto define las tareas diarias a las **21:00 de `America/La_Paz`**.
+- Tareas: cierre de reposiciones vencidas (genera `F` de seguimiento) y baja automática por 15 días sin una marca ni una renovación; el cierre de vencimientos se ejecuta antes de las bajas. Ambas deben ser idempotentes para tolerar reintentos o un reinicio.
+- No requiere base de datos propia ni colas; usa la misma conexión MySQL que `app`.
+- En local se puede ejecutar manualmente el comando de scheduler cuando se prueben esas reglas; `make test` no depende de él.
 
 ## Assets de Vite en producción (nginx)
 
@@ -137,7 +146,7 @@ Los datos incluyen pagos: sin backup no hay MVP.
 - `DemoStudentsSeeder` **no corre en producción** (son datos de ejemplo).
 - Comando dedicado (ej. `php artisan app:create-director` o seeder parametrizado) que crea las **2 directoras** con credenciales tomadas de variables de `.env` (`DIRECTORA_1_EMAIL`, `DIRECTORA_1_PASSWORD`, ...).
 - `make admin` como atajo en producción.
-- Catálogos reales (sucursales, tipos de grupo y grupos con su horario) se cargan con `CatalogSeeder`; las inscripciones y los alumnos se cargan desde la UI.
+- Catálogos reales (sucursales, tipos de grupo y grupos con su horario) se cargan con `CatalogSeeder`; los tipos de asistencia, con `AttendanceTypeSeeder`. Las inscripciones y los alumnos se cargan desde la UI.
 
 ## Makefile (atajos oficiales del proyecto)
 
@@ -194,7 +203,7 @@ Regla: **siempre** se ejecuta artisan/composer vía `docker compose exec app ...
 - uid/gid: 1000/1000 fijos como valores por defecto del Dockerfile (coinciden con el usuario del host).
 - Assets de prod: copiados en la imagen de nginx (multi-stage), no por volumen compartido.
 - Tests contra BD separada (`bafoldanz_test`), nunca sobre la BD de desarrollo.
-- Sin supervisor en el MVP (no hay tareas programadas; el scheduler, si llega, será un servicio aparte).
+- Sin supervisor. Se usa un servicio `scheduler` aparte con `php artisan schedule:work`; las tareas no corren dentro de `php-fpm`.
 - Mailpit fuera del MVP (no hay correos en v1).
 
 ## Decisiones pendientes
