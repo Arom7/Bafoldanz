@@ -10,7 +10,9 @@ use App\Models\Movement;
 use App\Models\Payment;
 use App\Models\Registration;
 use App\Models\Student;
+use App\Models\Ticket;
 use App\Models\User;
+use Database\Seeders\AttendanceTypeSeeder;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\DemoStudentsSeeder;
 use Illuminate\Database\QueryException;
@@ -26,6 +28,8 @@ class DomainSmokeTest extends TestCase
 
     public function test_factories_persist_the_full_domain_graph(): void
     {
+        $this->seed(AttendanceTypeSeeder::class);
+
         $branch = Branch::factory()->centro()->create();
         $groupType = GroupType::factory()->create(['name' => 'Juvenil Intermedio']);
         $group = Group::factory()
@@ -39,7 +43,8 @@ class DomainSmokeTest extends TestCase
         $payment = Payment::factory()->for($student)->efectivo()->create([
             'received_by' => $director->id,
         ]);
-        $attendance = Attendance::factory()->for($student)->create();
+        $ticket = Ticket::factory()->for($student)->create();
+        $attendance = Attendance::factory()->for($ticket)->create();
         $movement = Movement::factory()->byDirector($director)->create([
             'created_by' => $director->id,
         ]);
@@ -50,7 +55,15 @@ class DomainSmokeTest extends TestCase
             'group_id' => $group->id,
         ]);
         $this->assertDatabaseHas('payments', ['id' => $payment->id, 'method' => 'Efectivo']);
-        $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
+        $this->assertDatabaseHas('tickets', [
+            'id' => $ticket->id,
+            'student_id' => $student->id,
+            'credits_balance' => Ticket::INITIAL_CREDITS,
+        ]);
+        $this->assertDatabaseHas('attendances', [
+            'id' => $attendance->id,
+            'ticket_id' => $ticket->id,
+        ]);
         $this->assertDatabaseHas('movements', ['id' => $movement->id, 'concept' => $movement->concept]);
 
         $this->assertTrue($student->registration->group->is($group));
@@ -62,6 +75,10 @@ class DomainSmokeTest extends TestCase
         $this->assertTrue($payment->receivedBy->is($director));
         $this->assertTrue($movement->createdBy->is($director));
         $this->assertTrue($movement->director->is($director));
+        $this->assertTrue($student->ticket->is($ticket));
+        $this->assertTrue($ticket->attendances->contains($attendance));
+        $this->assertTrue($attendance->ticket->is($ticket));
+        $this->assertSame('P', $attendance->attendanceType->code);
     }
 
     public function test_student_has_only_one_registration(): void
@@ -110,21 +127,33 @@ class DomainSmokeTest extends TestCase
         $this->assertSame(0, Movement::notVoided()->count());
     }
 
-    public function test_attendance_can_be_overwritten_per_student_and_day(): void
+    public function test_attendance_can_be_overwritten_per_ticket_and_day(): void
     {
-        $student = Student::factory()->create();
+        $this->seed(AttendanceTypeSeeder::class);
+
+        $ticket = Ticket::factory()->create();
         $date = now()->toDateString();
 
-        Attendance::create(['student_id' => $student->id, 'date' => $date, 'code' => 'P']);
+        Attendance::create([
+            'ticket_id' => $ticket->id,
+            'date' => $date,
+            'record_kind' => 'session',
+            'attendance_type_code' => 'P',
+        ]);
         Attendance::updateOrCreate(
-            ['student_id' => $student->id, 'date' => $date],
-            ['code' => 'F'],
+            [
+                'ticket_id' => $ticket->id,
+                'date' => $date,
+                'record_kind' => 'session',
+            ],
+            ['attendance_type_code' => 'F'],
         );
 
         $this->assertDatabaseHas('attendances', [
-            'student_id' => $student->id,
+            'ticket_id' => $ticket->id,
             'date' => $date,
-            'code' => 'F',
+            'record_kind' => 'session',
+            'attendance_type_code' => 'F',
         ]);
         $this->assertSame(1, Attendance::count());
     }
@@ -173,11 +202,13 @@ class DomainSmokeTest extends TestCase
 
         $this->assertDatabaseCount('students', 3);
         $this->assertDatabaseCount('registrations', 3);
+        $this->assertDatabaseCount('tickets', 3);
         $this->assertDatabaseCount('groups', 6);
 
         $valeria = Student::where('name', 'Valeria')->firstOrFail();
         $this->assertSame('Juvenil Intermedio', $valeria->group->groupType->name);
         $this->assertSame('Centro', $valeria->branch->name);
         $this->assertSame('120.00', $valeria->fee);
+        $this->assertSame(Ticket::INITIAL_CREDITS, $valeria->ticket->credits_balance);
     }
 }

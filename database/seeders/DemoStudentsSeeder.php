@@ -7,6 +7,7 @@ use App\Models\Group;
 use App\Models\GroupType;
 use App\Models\Registration;
 use App\Models\Student;
+use App\Models\Ticket;
 use Illuminate\Database\Seeder;
 
 /**
@@ -66,6 +67,11 @@ class DemoStudentsSeeder extends Seeder
             Registration::updateOrCreate(
                 ['student_id' => $student->id],
                 ['group_id' => $group->id],
+            );
+
+            Ticket::firstOrCreate(
+                ['student_id' => $student->id],
+                ['credits_balance' => Ticket::INITIAL_CREDITS],
             );
         }
     }

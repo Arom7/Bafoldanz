@@ -5,7 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 
 /**
- * Solo catálogo + directoras (decisión acordada):
+ * Catálogo + directoras + tipos de asistencia (decisión acordada):
  * los alumnos de ejemplo van con DemoStudentsSeeder, solo en dev.
  */
 class DatabaseSeeder extends Seeder
@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CatalogSeeder::class,
             DirectorSeeder::class,
+            AttendanceTypeSeeder::class,
         ]);
     }
 }

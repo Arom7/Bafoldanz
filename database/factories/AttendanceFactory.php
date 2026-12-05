@@ -3,7 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Attendance;
-use App\Models\Student;
+use App\Models\Ticket;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,9 +19,13 @@ class AttendanceFactory extends Factory
     public function definition(): array
     {
         return [
-            'student_id' => Student::factory(),
+            'ticket_id' => Ticket::factory(),
             'date' => now()->toDateString(),
-            'code' => fake()->randomElement(Attendance::CODES),
+            'record_kind' => 'session',
+            'attendance_type_code' => 'P',
+            'expired_at' => null,
+            'makeup_status' => null,
+            'makeup_attendance_id' => null,
         ];
     }
 }
