@@ -18,4 +18,14 @@ class InsufficientCreditsException extends ValidationException
             'attendance_type_code' => 'El ticket no tiene clases disponibles.',
         ]);
     }
+
+    /**
+     * Error al intentar reservar una clase para una falta justificada.
+     */
+    public static function forReservation(): self
+    {
+        return self::withMessages([
+            'attendance_type_code' => 'El ticket no tiene clases disponibles para reservar.',
+        ]);
+    }
 }
