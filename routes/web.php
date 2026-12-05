@@ -19,7 +19,7 @@ Route::patch('/students/{student}/toggle', [StudentController::class, 'toggle'])
 
 // Rutas para asistencia
 Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
-
+Route::post('/attendance', [AttendanceController::class, 'store'])->name('attendance.store');
 
 // Rutas para tickets
 Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
