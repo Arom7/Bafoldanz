@@ -53,6 +53,14 @@
             <span class="material-symbols-outlined icon-md">groups</span>
             <span>Bailarines</span>
         </a>
+        <a class="tab @if (request()->is('attendance*')) active @endif" href="{{ route('attendance.index') }}">
+            <span class="material-symbols-outlined icon-md">fact_check</span>
+            <span>Asistencia</span>
+        </a>
+        <a class="tab @if (request()->is('tickets*')) active @endif" href="{{ route('tickets.index') }}">
+            <span class="material-symbols-outlined icon-md">confirmation_number</span>
+            <span>Tickets</span>
+        </a>
     </nav>
 
     <div id="ui-modal" class="ui-modal" hidden aria-hidden="true">
