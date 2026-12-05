@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\AttendanceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -82,5 +83,16 @@ class Attendance extends Model
     public function resolvedMakeup(): BelongsTo
     {
         return $this->belongsTo(Attendance::class, 'makeup_attendance_id');
+    }
+
+    /**
+     * Indica si el ticket ya tiene una marca de clase en la fecha indicada.
+     */
+    public function scopeAlreadyMarked(Builder $query, Ticket $ticket, string $date): bool
+    {
+        return $query->where('ticket_id', $ticket->id)
+            ->whereDate('date', $date)
+            ->where('record_kind', 'session')
+            ->exists();
     }
 }
