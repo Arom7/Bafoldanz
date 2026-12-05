@@ -7,16 +7,28 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['student_id', 'date', 'code'])]
+/**
+ * Marca de asistencia o seguimiento de una justificación.
+ * Pertenece al ticket del alumno, no directamente al alumno.
+ */
+#[Fillable([
+    'ticket_id',
+    'date',
+    'record_kind',
+    'attendance_type_code',
+    'expired_at',
+    'makeup_status',
+    'makeup_attendance_id',
+])]
 class Attendance extends Model
 {
-    /**
-     * Códigos de asistencia válidos (enum de la base de datos):
-     * P presente, F falta injustificada, J falta justificada,
-     * R reposición, H feriado, S suspendida por academia.
-     */
-    public const CODES = ['P', 'F', 'J', 'R', 'H', 'S'];
+    /** `session` = marca de clase; `followup` = resultado automático de una `J`. */
+    public const RECORD_KINDS = ['session', 'followup'];
+
+    /** Estados posibles de la reserva de una `J`. */
+    public const MAKEUP_STATUSES = ['pending', 'completed', 'expired', 'cancelled'];
 
     /** @use HasFactory<AttendanceFactory> */
     use HasFactory;
@@ -30,14 +42,45 @@ class Attendance extends Model
     {
         return [
             'date' => 'date',
+            'expired_at' => 'date',
         ];
     }
 
     /**
-     * @return BelongsTo<Student, $this>
+     * @return BelongsTo<Ticket, $this>
      */
-    public function student(): BelongsTo
+    public function ticket(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Ticket::class);
+    }
+
+    /**
+     * Tipo de asistencia (`P`, `F`, `J`, `R`, `H`, `S`).
+     *
+     * @return BelongsTo<AttendanceType, $this>
+     */
+    public function attendanceType(): BelongsTo
+    {
+        return $this->belongsTo(AttendanceType::class, 'attendance_type_code', 'code');
+    }
+
+    /**
+     * Resultado que resuelve esta `J` (`R` o `F` de seguimiento).
+     *
+     * @return HasOne<Attendance, $this>
+     */
+    public function makeupResult(): HasOne
+    {
+        return $this->hasOne(Attendance::class, 'makeup_attendance_id');
+    }
+
+    /**
+     * `J` que resuelve esta `R` o `F` de seguimiento.
+     *
+     * @return BelongsTo<Attendance, $this>
+     */
+    public function resolvedMakeup(): BelongsTo
+    {
+        return $this->belongsTo(Attendance::class, 'makeup_attendance_id');
     }
 }

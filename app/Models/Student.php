@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -78,11 +79,23 @@ class Student extends Model
     }
 
     /**
-     * @return HasMany<Attendance, $this>
+     * Ticket de clases del alumno (uno por alumno).
+     *
+     * @return HasOne<Ticket, $this>
      */
-    public function attendances(): HasMany
+    public function ticket(): HasOne
     {
-        return $this->hasMany(Attendance::class);
+        return $this->hasOne(Ticket::class);
+    }
+
+    /**
+     * Asistencias del alumno a través de su ticket.
+     *
+     * @return HasManyThrough<Attendance, Ticket, $this>
+     */
+    public function attendances(): HasManyThrough
+    {
+        return $this->hasManyThrough(Attendance::class, Ticket::class);
     }
 
     /**
