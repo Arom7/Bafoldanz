@@ -5,12 +5,15 @@ namespace Tests\Feature;
 use App\Models\Branch;
 use App\Models\Group;
 use App\Models\Student;
+use App\Models\Ticket;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
- * F2a.2 — Alta de alumno: formulario, creación transaccional y validación.
+ * F1-02 — Alta de alumno: formulario, creación transaccional (alumno +
+ * inscripción + ticket) y validación.
  */
 class StudentCreateTest extends TestCase
 {
@@ -27,7 +30,7 @@ class StudentCreateTest extends TestCase
             ->assertSee('Juvenil Intermedio');
     }
 
-    public function test_store_creates_student_and_registration(): void
+    public function test_store_creates_student_registration_and_ticket(): void
     {
         $this->seed(CatalogSeeder::class);
 
@@ -58,6 +61,12 @@ class StudentCreateTest extends TestCase
             'student_id' => $student->id,
             'group_id' => $group->id,
         ]);
+
+        $this->assertDatabaseHas('tickets', [
+            'student_id' => $student->id,
+            'credits_balance' => Ticket::INITIAL_CREDITS,
+        ]);
+        $this->assertSame(Ticket::INITIAL_CREDITS, $student->ticket->credits_balance);
     }
 
     public function test_group_must_be_active(): void
@@ -78,6 +87,7 @@ class StudentCreateTest extends TestCase
         $response->assertRedirect('/students/create');
         $response->assertSessionHasErrors('group_id');
         $this->assertDatabaseCount('students', 0);
+        $this->assertDatabaseCount('tickets', 0);
     }
 
     public function test_validation_rejects_missing_fields_and_invalid_payment_day(): void
@@ -92,5 +102,35 @@ class StudentCreateTest extends TestCase
         $response->assertRedirect('/students/create');
         $response->assertSessionHasErrors(['name', 'group_id', 'fee', 'payment_day']);
         $this->assertDatabaseCount('students', 0);
+        $this->assertDatabaseCount('tickets', 0);
+    }
+
+    public function test_ticket_failure_rolls_back_student_and_registration(): void
+    {
+        $this->seed(CatalogSeeder::class);
+
+        $group = Group::query()->where('is_active', true)->firstOrFail();
+
+        Ticket::creating(function (): void {
+            throw new RuntimeException('No se pudo crear el ticket');
+        });
+
+        try {
+            $this->withoutExceptionHandling()->post('/students', [
+                'name' => 'Valeria',
+                'group_id' => $group->id,
+                'fee' => '120.00',
+                'payment_day' => 10,
+                'is_promo' => '0',
+            ]);
+
+            $this->fail('Se esperaba la excepción del ticket.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('No se pudo crear el ticket', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('students', 0);
+        $this->assertDatabaseCount('registrations', 0);
+        $this->assertDatabaseCount('tickets', 0);
     }
 }

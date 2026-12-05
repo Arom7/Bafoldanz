@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\Group;
 use App\Models\GroupType;
 use App\Models\Student;
+use App\Models\Ticket;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -85,7 +86,7 @@ class StudentService
     }
 
     /**
-     * Alta de un alumno con su inscripción en una sola transacción.
+     * Alta de un alumno con su inscripción y su ticket en una sola transacción.
      *
      * @param  array{name: string, group_id: int|string, fee: int|float|string, payment_day: int|string, is_promo?: bool|int|string|null}  $data
      */
@@ -100,6 +101,10 @@ class StudentService
 
             $student->registration()->create([
                 'group_id' => $data['group_id'],
+            ]);
+
+            $student->ticket()->create([
+                'credits_balance' => Ticket::INITIAL_CREDITS,
             ]);
 
             return $student;
