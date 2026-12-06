@@ -125,7 +125,7 @@ class AttendanceStoreTest extends TestCase
         $this->assertSame(12, $ticket->fresh()->credits_balance);
     }
 
-    public function test_justified_and_makeup_marks_are_not_accepted_in_this_slice(): void
+    public function test_makeup_marks_are_not_accepted_until_their_slice(): void
     {
         $ticket = Ticket::factory()->create();
 
@@ -133,7 +133,7 @@ class AttendanceStoreTest extends TestCase
             ->post('/attendance', [
                 'ticket_id' => $ticket->id,
                 'date' => '2026-12-05',
-                'attendance_type_code' => 'J',
+                'attendance_type_code' => 'R',
             ])
             ->assertRedirect('/attendance')
             ->assertSessionHasErrors('attendance_type_code');

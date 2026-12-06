@@ -95,4 +95,31 @@ class Attendance extends Model
             ->where('record_kind', 'session')
             ->exists();
     }
+
+    /**
+     * Cantidad de faltas justificadas pendientes para un ticket.
+     *
+     * @return int
+     */
+    public function scopePendingJustifications(Builder $query, int $ticket_id)
+    {
+        return $query->where('ticket_id', $ticket_id)
+            ->where('record_kind', 'session')
+            ->where('attendance_type_code', 'J')
+            ->where('makeup_status', 'pending')
+            ->count();
+    }
+
+    /**
+     * Indica si ya hay una `J` entre el pago vigente y la fecha de la falta.
+     */
+    public function scopeHasJustificationSince(Builder $query, int $ticket_id, string $paidAt, string $date): bool
+    {
+        return $query->where('ticket_id', $ticket_id)
+            ->where('record_kind', 'session')
+            ->where('attendance_type_code', 'J')
+            ->whereDate('date', '>=', $paidAt)
+            ->whereDate('date', '<=', $date)
+            ->exists();
+    }
 }
