@@ -6,8 +6,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Registro de una marca de asistencia. En F2-01/F2-02 se aceptan `P`, `F`,
- * `H`, `S` y `J`; la reposición (`R`) llega con su propio slice.
+ * Registro de una marca de asistencia. Se aceptan los seis tipos; la
+ * reposición (`R`) exige la referencia de la falta justificada que resuelve.
  */
 class StoreAttendanceRequest extends FormRequest
 {
@@ -27,7 +27,13 @@ class StoreAttendanceRequest extends FormRequest
         return [
             'ticket_id' => ['required', 'integer', 'exists:tickets,id'],
             'date' => ['required', 'date_format:Y-m-d'],
-            'attendance_type_code' => ['required', 'string', Rule::in(['P', 'F', 'H', 'S', 'J'])],
+            'attendance_type_code' => ['required', 'string', Rule::in(['P', 'F', 'H', 'S', 'J', 'R'])],
+            'makeup_attendance_id' => [
+                Rule::requiredIf(fn (): bool => $this->input('attendance_type_code') === 'R'),
+                'nullable',
+                'integer',
+                'exists:attendances,id',
+            ],
         ];
     }
 
@@ -37,7 +43,8 @@ class StoreAttendanceRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'attendance_type_code.in' => 'En esta fase solo se pueden registrar las marcas P, F, J, H y S.',
+            'attendance_type_code.in' => 'El tipo de asistencia debe ser P, F, J, R, H o S.',
+            'makeup_attendance_id.required' => 'La reposición requiere la falta justificada que resuelve.',
         ];
     }
 }

@@ -2,8 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
-
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -83,18 +81,17 @@ class Payment extends Model
         return $this->belongsTo(User::class, 'voided_by');
     }
 
-    // Scope
     /**
      * Fecha del último pago vigente con `paid_at` anterior o igual a la falta.
      *
-     * @param  Builder  $query
-     * @param  int  $studentId
-     * @param  string  $date
-     * @return string|null
+     * No se implementa como scope porque Eloquent convierte un retorno `null`
+     * del scope en el propio query builder; aquí el `null` es un resultado
+     * de dominio válido (no hay pago elegible).
      */
-    public function scopeLastEligiblePaymentDate(Builder $query, int $studentId, string $date): ?string
+    public static function lastEligiblePaymentDate(int $studentId, string $date): ?string
     {
-        $payment = $query->where('student_id', $studentId)
+        $payment = static::query()
+            ->where('student_id', $studentId)
             ->whereNull('voided_at')
             ->whereDate('paid_at', '<=', $date)
             ->orderByDesc('paid_at')

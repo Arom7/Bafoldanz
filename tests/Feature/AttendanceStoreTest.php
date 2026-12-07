@@ -125,23 +125,6 @@ class AttendanceStoreTest extends TestCase
         $this->assertSame(12, $ticket->fresh()->credits_balance);
     }
 
-    public function test_makeup_marks_are_not_accepted_until_their_slice(): void
-    {
-        $ticket = Ticket::factory()->create();
-
-        $this->from('/attendance')
-            ->post('/attendance', [
-                'ticket_id' => $ticket->id,
-                'date' => '2026-12-05',
-                'attendance_type_code' => 'R',
-            ])
-            ->assertRedirect('/attendance')
-            ->assertSessionHasErrors('attendance_type_code');
-
-        $this->assertDatabaseCount('attendances', 0);
-        $this->assertSame(13, $ticket->fresh()->credits_balance);
-    }
-
     public function test_unknown_ticket_and_invalid_date_are_rejected(): void
     {
         $ticket = Ticket::factory()->create();

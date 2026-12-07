@@ -111,7 +111,7 @@ class AttendanceJustificationTest extends TestCase
 
         $this->mark($ticket, '2026-12-05', 'J')->assertSessionHasNoErrors();
 
-        // Simula una J ya resuelta (la R llega en F2-03).
+        // Simula una J ya resuelta por una reposición.
         Attendance::query()->update(['makeup_status' => 'completed']);
 
         $this->mark($ticket, '2026-12-06', 'J')

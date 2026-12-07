@@ -6,7 +6,9 @@ use App\Exceptions\AttendanceAlreadyMarkedException;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\JustificationAlreadyInCycleException;
 use App\Exceptions\JustificationAlreadyPendingException;
+use App\Exceptions\JustificationNotPendingException;
 use App\Exceptions\JustificationPaymentRequiredException;
+use App\Exceptions\JustificationWindowException;
 use App\Models\Attendance;
 use App\Models\AttendanceType;
 use App\Models\Payment;
@@ -16,15 +18,20 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Casos de uso de asistencia: registro de marcas, control del saldo del
- * ticket y reserva de faltas justificadas. La reposición (`R`) llega en F2-03.
+ * ticket, reserva de faltas justificadas y su reposición.
  */
 class AttendanceService
 {
+    /** Hora de cierre del plazo de reposición (America/La_Paz). */
+    private const DEADLINE_HOUR = 21;
+
+    private const TIMEZONE = 'America/La_Paz';
+
     /**
      * Registra una marca de clase y actualiza el ticket en una sola
      * transacción, bloqueando el ticket para evitar carreras.
      *
-     * @param  array{ticket_id: int|string, date: string, attendance_type_code: string}  $data
+     * @param  array{ticket_id: int|string, date: string, attendance_type_code: string, makeup_attendance_id?: int|string}  $data
      */
     public function register(array $data): Attendance
     {
@@ -39,6 +46,10 @@ class AttendanceService
 
             if ($type->code === 'J') {
                 return $this->registerJustification($ticket, $data['date']);
+            }
+
+            if ($type->code === 'R') {
+                return $this->registerMakeup($ticket, $data['date'], (int) $data['makeup_attendance_id']);
             }
 
             return $this->registerSession($ticket, $data['date'], $type);
@@ -90,7 +101,7 @@ class AttendanceService
             throw InsufficientCreditsException::forReservation();
         }
 
-        $paymentDate = Payment::query()->lastEligiblePaymentDate($ticket->student_id, $date);
+        $paymentDate = Payment::lastEligiblePaymentDate($ticket->student_id, $date);
 
         // Verifica si hay un pago vigente que permita justificar la falta.
         if ($paymentDate === null) {
@@ -110,6 +121,67 @@ class AttendanceService
             'expired_at' => Carbon::parse($date)->addDays(15)->toDateString(),
             'makeup_status' => 'pending',
         ]);
+    }
+
+    /**
+     * Reposición: resuelve una `J` pendiente, consume la clase reservada
+     * y deja la justificación como completada.
+     */
+    private function registerMakeup(Ticket $ticket, string $date, int $justificationId): Attendance
+    {
+        $justification = $this->pendingJustification($ticket, $justificationId);
+
+        $this->ensureMakeupWindow($justification, $date);
+
+        if ($ticket->credits_balance < 1) {
+            throw InsufficientCreditsException::forType();
+        }
+
+        $makeup = $ticket->attendances()->create([
+            'date' => $date,
+            'record_kind' => 'session',
+            'attendance_type_code' => 'R',
+            'makeup_attendance_id' => $justification->id,
+        ]);
+
+        $justification->update(['makeup_status' => 'completed']);
+        $ticket->decrement('credits_balance', 1);
+
+        return $makeup;
+    }
+
+    /**
+     * Recupera la `J` pendiente del ticket que se quiere reponer.
+     */
+    private function pendingJustification(Ticket $ticket, int $id): Attendance
+    {
+        $justification = Attendance::pendingJustificationsForAttendance($ticket->id, $id);
+
+        if ($justification === null) {
+            throw JustificationNotPendingException::forTicket();
+        }
+
+        return $justification;
+    }
+
+    /**
+     * La `R` debe caer hasta `expired_at` y registrarse antes de las 21:00
+     * de ese día (America/La_Paz).
+     */
+    private function ensureMakeupWindow(Attendance $justification, string $date): void
+    {
+        $expiredAt = $justification->expired_at->toDateString();
+
+        if ($date > $expiredAt) {
+            throw JustificationWindowException::dateAfterExpiration();
+        }
+
+        $deadline = Carbon::parse($expiredAt, self::TIMEZONE)
+            ->setTime(self::DEADLINE_HOUR, 0);
+
+        if (Carbon::now(self::TIMEZONE)->greaterThanOrEqualTo($deadline)) {
+            throw JustificationWindowException::deadlinePassed();
+        }   
     }
 
     /**

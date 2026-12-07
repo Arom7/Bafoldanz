@@ -101,9 +101,9 @@ class Attendance extends Model
      *
      * @return int
      */
-    public function scopePendingJustifications(Builder $query, int $ticket_id)
+    public function scopePendingJustifications(Builder $query, int $ticketId)
     {
-        return $query->where('ticket_id', $ticket_id)
+        return $query->where('ticket_id', $ticketId)
             ->where('record_kind', 'session')
             ->where('attendance_type_code', 'J')
             ->where('makeup_status', 'pending')
@@ -113,13 +113,29 @@ class Attendance extends Model
     /**
      * Indica si ya hay una `J` entre el pago vigente y la fecha de la falta.
      */
-    public function scopeHasJustificationSince(Builder $query, int $ticket_id, string $paidAt, string $date): bool
+    public function scopeHasJustificationSince(Builder $query, int $ticketId, string $paidAt, string $date): bool
     {
-        return $query->where('ticket_id', $ticket_id)
+        return $query->where('ticket_id', $ticketId)
             ->where('record_kind', 'session')
             ->where('attendance_type_code', 'J')
             ->whereDate('date', '>=', $paidAt)
             ->whereDate('date', '<=', $date)
             ->exists();
+    }
+
+    // Metodos estaticos.
+
+    /**
+     * Obtiene la justificación pendiente para una asistencia específica.
+     */
+    public static function pendingJustificationsForAttendance(int $ticketId, int $attendanceId): ?Attendance
+    {
+        return static::query()
+            ->whereKey($attendanceId)
+            ->where('ticket_id', $ticketId)
+            ->where('record_kind', 'session')
+            ->where('attendance_type_code', 'J')
+            ->where('makeup_status', 'pending')
+            ->first();
     }
 }
