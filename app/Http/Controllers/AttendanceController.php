@@ -2,14 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CorrectAttendanceRequest;
 use App\Http\Requests\IndexAttendanceRequest;
 use App\Http\Requests\StoreAttendanceRequest;
+use App\Models\Attendance;
 use App\Services\AttendanceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 /**
- * Pase de lista: consulta base y registro de marcas de asistencia.
+ * Pase de lista: consulta base, registro y corrección de marcas.
  */
 class AttendanceController extends Controller
 {
@@ -35,5 +37,17 @@ class AttendanceController extends Controller
         return redirect()
             ->route('attendance.index', ['date' => $attendance->date->toDateString()])
             ->with('success', 'Asistencia registrada');
+    }
+
+    /**
+     * Corrige el tipo de una marca y ajusta el saldo del ticket.
+     */
+    public function correct(CorrectAttendanceRequest $request, Attendance $attendance): RedirectResponse
+    {
+        $corrected = $this->attendances->correct($attendance, $request->validated());
+
+        return redirect()
+            ->route('attendance.index', ['date' => $corrected->date->toDateString()])
+            ->with('success', 'Asistencia corregida');
     }
 }

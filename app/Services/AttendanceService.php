@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\AttendanceAlreadyMarkedException;
+use App\Exceptions\AttendanceNotCorrectableException;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\JustificationAlreadyInCycleException;
 use App\Exceptions\JustificationAlreadyPendingException;
@@ -53,6 +54,69 @@ class AttendanceService
             }
 
             return $this->registerSession($ticket, $data['date'], $type);
+        });
+    }
+
+    /**
+     * Corrige el tipo de una marca de clase y ajusta el saldo por la
+     * diferencia de costo, en una sola transacción.
+     *
+     * @param  array{attendance_type_code: string}  $data
+     */
+    public function correct(Attendance $attendance, array $data): Attendance
+    {
+        return DB::transaction(function () use ($attendance, $data): Attendance {
+            $mark = Attendance::query()->lockForUpdate()->findOrFail($attendance->id);
+            $ticket = Ticket::query()->lockForUpdate()->findOrFail($mark->ticket_id);
+
+            $this->ensureCorrectable($mark);
+
+            $newType = AttendanceType::query()->findOrFail($data['attendance_type_code']);
+
+            if ($newType->code === $mark->attendance_type_code) {
+                throw AttendanceNotCorrectableException::sameType();
+            }
+
+            if ($newType->code === 'R') {
+                throw AttendanceNotCorrectableException::forMakeupTarget();
+            }
+
+            $wasPendingJustification = $mark->attendance_type_code === 'J';
+            $becomesJustification = $newType->code === 'J';
+
+            if ($becomesJustification) {
+                $this->ensureJustificationCanBeCorrected($ticket, $mark);
+            }
+
+            $oldType = AttendanceType::query()->findOrFail($mark->attendance_type_code);
+            $oldCost = $this->creditCost($oldType);
+            $newCost = $this->creditCost($newType);
+
+            // La `J` que se cierra deja de contar como reserva antes de
+            // calcular las clases libres resultantes.
+            $pending = Attendance::query()->pendingJustifications($ticket->id)
+                - ($wasPendingJustification ? 1 : 0);
+
+            $balanceAfterRefund = $ticket->credits_balance + $oldCost;
+            $reserved = $becomesJustification ? 1 : 0;
+
+            if ($balanceAfterRefund - $pending - $newCost < $reserved) {
+                throw $becomesJustification
+                    ? InsufficientCreditsException::forReservation()
+                    : InsufficientCreditsException::forType();
+            }
+
+            $mark->update([
+                'attendance_type_code' => $newType->code,
+                'expired_at' => $becomesJustification
+                    ? Carbon::parse($mark->date->toDateString())->addDays(15)->toDateString()
+                    : null,
+                'makeup_status' => $becomesJustification ? 'pending' : null,
+            ]);
+
+            $ticket->update(['credits_balance' => $balanceAfterRefund - $newCost]);
+
+            return $mark;
         });
     }
 
@@ -181,7 +245,53 @@ class AttendanceService
 
         if (Carbon::now(self::TIMEZONE)->greaterThanOrEqualTo($deadline)) {
             throw JustificationWindowException::deadlinePassed();
-        }   
+        }
+    }
+
+    /**
+     * Valida que la marca sea corregible y que su reserva, si existe,
+     * siga abierta.
+     */
+    private function ensureCorrectable(Attendance $mark): void
+    {
+        if ($mark->record_kind !== 'session') {
+            throw AttendanceNotCorrectableException::forRecordKind();
+        }
+
+        if ($mark->attendance_type_code === 'R') {
+            throw AttendanceNotCorrectableException::forMakeup();
+        }
+
+        if ($mark->attendance_type_code === 'J') {
+            $resolved = $mark->makeup_status !== 'pending'
+                || $mark->makeupResult()->exists();
+
+            if ($resolved) {
+                throw AttendanceNotCorrectableException::forResolvedJustification();
+            }
+        }
+    }
+
+    /**
+     * Una marca que pasa a `J` debe cumplir las reglas de la falta
+     * justificada: una pendiente, pago vigente y una por ciclo.
+     */
+    private function ensureJustificationCanBeCorrected(Ticket $ticket, Attendance $mark): void
+    {
+        if (Attendance::query()->pendingJustifications($ticket->id) > 0) {
+            throw JustificationAlreadyPendingException::forTicket();
+        }
+
+        $date = $mark->date->toDateString();
+        $paymentDate = Payment::lastEligiblePaymentDate($ticket->student_id, $date);
+
+        if ($paymentDate === null) {
+            throw JustificationPaymentRequiredException::forDate();
+        }
+
+        if (Attendance::query()->hasJustificationSince($ticket->id, $paymentDate, $date)) {
+            throw JustificationAlreadyInCycleException::forPayment();
+        }
     }
 
     /**
