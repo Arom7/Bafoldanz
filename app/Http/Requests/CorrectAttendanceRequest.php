@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AttendanceType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,7 +26,13 @@ class CorrectAttendanceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'attendance_type_code' => ['required', 'string', Rule::in(['P', 'F', 'J', 'H', 'S'])],
+            'attendance_type_code' => ['required', 'string', Rule::in([
+                AttendanceType::CODE_PRESENT,
+                AttendanceType::CODE_ABSENCE,
+                AttendanceType::CODE_JUSTIFIED,
+                AttendanceType::CODE_HOLIDAY,
+                AttendanceType::CODE_SUSPENDED,
+            ])],
         ];
     }
 

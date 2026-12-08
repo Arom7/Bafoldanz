@@ -17,12 +17,12 @@ class AttendanceTypeSeeder extends Seeder
      * @var array<string, array{name: string, credit_delta: int}>
      */
     public const TYPES = [
-        'P' => ['name' => 'Presente', 'credit_delta' => -1],
-        'F' => ['name' => 'Falta injustificada', 'credit_delta' => -1],
-        'J' => ['name' => 'Falta justificada', 'credit_delta' => 0],
-        'R' => ['name' => 'Reposición', 'credit_delta' => -1],
-        'H' => ['name' => 'Feriado', 'credit_delta' => -1],
-        'S' => ['name' => 'Suspendida por academia', 'credit_delta' => 0],
+        AttendanceType::CODE_PRESENT => ['name' => 'Presente', 'credit_delta' => -1],
+        AttendanceType::CODE_ABSENCE => ['name' => 'Falta injustificada', 'credit_delta' => -1],
+        AttendanceType::CODE_JUSTIFIED => ['name' => 'Falta justificada', 'credit_delta' => 0],
+        AttendanceType::CODE_MAKEUP => ['name' => 'Reposición', 'credit_delta' => -1],
+        AttendanceType::CODE_HOLIDAY => ['name' => 'Feriado', 'credit_delta' => -1],
+        AttendanceType::CODE_SUSPENDED => ['name' => 'Suspendida por academia', 'credit_delta' => 0],
     ];
 
     public function run(): void

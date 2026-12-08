@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AttendanceType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +28,7 @@ class StoreAttendanceRequest extends FormRequest
         return [
             'ticket_id' => ['required', 'integer', 'exists:tickets,id'],
             'date' => ['required', 'date_format:Y-m-d'],
-            'attendance_type_code' => ['required', 'string', Rule::in(['P', 'F', 'H', 'S', 'J', 'R'])],
+            'attendance_type_code' => ['required', 'string', Rule::in(AttendanceType::CODES)],
             'makeup_attendance_id' => [
                 Rule::requiredIf(fn (): bool => $this->input('attendance_type_code') === 'R'),
                 'nullable',
