@@ -3,10 +3,11 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
- * Filtros base del listado de tickets. Todos los parámetros son opcionales;
- * la lógica de consulta se implementa en F2-06.
+ * Filtros del listado de tickets. Todos los parámetros son opcionales
+ * y se validan antes de llegar al Service.
  */
 class IndexTicketRequest extends FormRequest
 {
@@ -25,6 +26,7 @@ class IndexTicketRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'string', Rule::in(['active', 'retired'])],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }

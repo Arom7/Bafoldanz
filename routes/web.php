@@ -24,3 +24,4 @@ Route::patch('/attendance/{attendance}/correct', [AttendanceController::class, '
 
 // Rutas para tickets
 Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
+Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
