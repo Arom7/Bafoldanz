@@ -31,6 +31,9 @@ class AttendanceService
     /** Hora de cierre del plazo de reposición (America/La_Paz). */
     private const DEADLINE_HOUR = 21;
 
+    /** Días calendario de vigencia de una falta justificada. */
+    private const MAKEUP_DAYS = 15;
+
     private const TIMEZONE = 'America/La_Paz';
 
     /**
@@ -57,15 +60,15 @@ class AttendanceService
                 'registration.group.groupType:id,name',
                 'ticket',
                 'ticket.attendances' => fn ($query) => $query
-                    ->whereDate('date', $date)
+                    ->where('date', $date)
                     ->with('attendanceType:code,name')
                     ->orderBy('record_kind'),
             ])
             ->withCount([
                 'attendances as pending_justifications_count' => fn (Builder $query) => $query
-                    ->where('record_kind', 'session')
-                    ->where('attendance_type_code', 'J')
-                    ->where('makeup_status', 'pending'),
+                    ->where('record_kind', Attendance::RECORD_SESSION)
+                    ->where('attendance_type_code', AttendanceType::CODE_JUSTIFIED)
+                    ->where('makeup_status', Attendance::MAKEUP_PENDING),
             ])
             ->when($filters['group_id'] ?? null, function (Builder $query, int|string $groupId): void {
                 $query->whereHas('registration', function (Builder $registration) use ($groupId): void {
@@ -102,20 +105,22 @@ class AttendanceService
     {
         return DB::transaction(function () use ($data): Attendance {
             $ticket = Ticket::query()->lockForUpdate()->findOrFail($data['ticket_id']);
+            $code = $data['attendance_type_code'];
 
-            $type = AttendanceType::query()->findOrFail($data['attendance_type_code']);
-
-            if (Attendance::query()->alreadyMarked($ticket, $data['date'])) {
+            if (Attendance::query()->forTicketOnDate($ticket, $data['date'])->exists()) {
                 throw AttendanceAlreadyMarkedException::forDate();
             }
 
-            if ($type->code === 'J') {
+            if ($code === AttendanceType::CODE_JUSTIFIED) {
                 return $this->registerJustification($ticket, $data['date']);
             }
 
-            if ($type->code === 'R') {
+            if ($code === AttendanceType::CODE_MAKEUP) {
                 return $this->registerMakeup($ticket, $data['date'], (int) $data['makeup_attendance_id']);
             }
+
+            // Solo las marcas de clase necesitan el costo del catálogo.
+            $type = AttendanceType::query()->findOrFail($code);
 
             return $this->registerSession($ticket, $data['date'], $type);
         });
@@ -130,8 +135,10 @@ class AttendanceService
     public function correct(Attendance $attendance, array $data): Attendance
     {
         return DB::transaction(function () use ($attendance, $data): Attendance {
+            // Orden de bloqueo: ticket → marca, igual que en `register()`,
+            // para evitar interbloqueos entre operaciones concurrentes.
+            $ticket = Ticket::query()->lockForUpdate()->findOrFail($attendance->ticket_id);
             $mark = Attendance::query()->lockForUpdate()->findOrFail($attendance->id);
-            $ticket = Ticket::query()->lockForUpdate()->findOrFail($mark->ticket_id);
 
             $this->ensureCorrectable($mark);
 
@@ -141,25 +148,28 @@ class AttendanceService
                 throw AttendanceNotCorrectableException::sameType();
             }
 
-            if ($newType->code === 'R') {
+            if ($newType->code === AttendanceType::CODE_MAKEUP) {
                 throw AttendanceNotCorrectableException::forMakeupTarget();
             }
 
-            $wasPendingJustification = $mark->attendance_type_code === 'J';
-            $becomesJustification = $newType->code === 'J';
+            $wasPendingJustification = $mark->attendance_type_code === AttendanceType::CODE_JUSTIFIED;
+            $becomesJustification = $newType->code === AttendanceType::CODE_JUSTIFIED;
+
+            // Una sola consulta: la usan la validación de `J` y el cálculo
+            // de clases libres.
+            $pending = Attendance::query()->pendingJustifications($ticket->id)->count();
 
             if ($becomesJustification) {
-                $this->ensureJustificationCanBeCorrected($ticket, $mark);
+                $this->ensureJustificationAllowed($ticket, $mark->date->toDateString(), $pending);
             }
 
-            $oldType = AttendanceType::query()->findOrFail($mark->attendance_type_code);
+            $oldType = $mark->attendanceType()->firstOrFail();
             $oldCost = $this->creditCost($oldType);
             $newCost = $this->creditCost($newType);
 
             // La `J` que se cierra deja de contar como reserva antes de
             // calcular las clases libres resultantes.
-            $pending = Attendance::query()->pendingJustifications($ticket->id)
-                - ($wasPendingJustification ? 1 : 0);
+            $pending -= $wasPendingJustification ? 1 : 0;
 
             $balanceAfterRefund = $ticket->credits_balance + $oldCost;
             $reserved = $becomesJustification ? 1 : 0;
@@ -173,9 +183,9 @@ class AttendanceService
             $mark->update([
                 'attendance_type_code' => $newType->code,
                 'expired_at' => $becomesJustification
-                    ? Carbon::parse($mark->date->toDateString())->addDays(15)->toDateString()
+                    ? $this->makeupDeadline($mark->date->toDateString())
                     : null,
-                'makeup_status' => $becomesJustification ? 'pending' : null,
+                'makeup_status' => $becomesJustification ? Attendance::MAKEUP_PENDING : null,
             ]);
 
             $ticket->update(['credits_balance' => $balanceAfterRefund - $newCost]);
@@ -192,17 +202,13 @@ class AttendanceService
     {
         $cost = $this->creditCost($type);
 
-        if ($cost > 0) {
-            $available = $ticket->credits_balance - Attendance::query()->pendingJustifications($ticket->id);
-
-            if ($available < $cost) {
-                throw InsufficientCreditsException::forType();
-            }
+        if ($cost > 0 && $this->availableCredits($ticket) < $cost) {
+            throw InsufficientCreditsException::forType();
         }
 
         $attendance = $ticket->attendances()->create([
             'date' => $date,
-            'record_kind' => 'session',
+            'record_kind' => Attendance::RECORD_SESSION,
             'attendance_type_code' => $type->code,
         ]);
 
@@ -215,39 +221,21 @@ class AttendanceService
 
     /**
      * Falta justificada: no descuenta saldo, reserva una clase y vence a
-     * los 15 días calendario. Solo se permite una por pago y una pendiente.
+     * los `MAKEUP_DAYS` días calendario. Solo se permite una por pago y
+     * una pendiente.
      */
     private function registerJustification(Ticket $ticket, string $date): Attendance
     {
-        // Verififica si existe alguna justificación pendiente para el ticket.
-        if (Attendance::query()->pendingJustifications($ticket->id) > 0) {
-            throw JustificationAlreadyPendingException::forTicket();
-        }
+        $pending = Attendance::query()->pendingJustifications($ticket->id)->count();
 
-        // Verifica tiene clases disponibles para reponer.
-        if ($ticket->credits_balance < 1) {
-            throw InsufficientCreditsException::forReservation();
-        }
-
-        $paymentDate = Payment::lastEligiblePaymentDate($ticket->student_id, $date);
-
-        // Verifica si hay un pago vigente que permita justificar la falta.
-        if ($paymentDate === null) {
-            throw JustificationPaymentRequiredException::forDate();
-        }
-
-        // Verifica si ya existe una justificación en el ciclo del pago vigente. Regla de solo  poder tener una por pago.
-        // Usamos la ultime fecha de pago con la fecha actual del dia.
-        if (Attendance::query()->hasJustificationSince($ticket->id, $paymentDate, $date)) {
-            throw JustificationAlreadyInCycleException::forPayment();
-        }
+        $this->ensureJustificationAllowed($ticket, $date, $pending, requiresReservedClass: true);
 
         return $ticket->attendances()->create([
             'date' => $date,
-            'record_kind' => 'session',
-            'attendance_type_code' => 'J',
-            'expired_at' => Carbon::parse($date)->addDays(15)->toDateString(),
-            'makeup_status' => 'pending',
+            'record_kind' => Attendance::RECORD_SESSION,
+            'attendance_type_code' => AttendanceType::CODE_JUSTIFIED,
+            'expired_at' => $this->makeupDeadline($date),
+            'makeup_status' => Attendance::MAKEUP_PENDING,
         ]);
     }
 
@@ -267,12 +255,12 @@ class AttendanceService
 
         $makeup = $ticket->attendances()->create([
             'date' => $date,
-            'record_kind' => 'session',
-            'attendance_type_code' => 'R',
+            'record_kind' => Attendance::RECORD_SESSION,
+            'attendance_type_code' => AttendanceType::CODE_MAKEUP,
             'makeup_attendance_id' => $justification->id,
         ]);
 
-        $justification->update(['makeup_status' => 'completed']);
+        $justification->update(['makeup_status' => Attendance::MAKEUP_COMPLETED]);
         $ticket->decrement('credits_balance', 1);
 
         return $makeup;
@@ -298,14 +286,13 @@ class AttendanceService
      */
     private function ensureMakeupWindow(Attendance $justification, string $date): void
     {
-        $expiredAt = $justification->expired_at->toDateString();
+        $expiredAt = $justification->expired_at;
 
-        if ($date > $expiredAt) {
+        if ($date > $expiredAt->toDateString()) {
             throw JustificationWindowException::dateAfterExpiration();
         }
 
-        $deadline = Carbon::parse($expiredAt, self::TIMEZONE)
-            ->setTime(self::DEADLINE_HOUR, 0);
+        $deadline = $expiredAt->copy()->setTime(self::DEADLINE_HOUR, 0);
 
         if (Carbon::now(self::TIMEZONE)->greaterThanOrEqualTo($deadline)) {
             throw JustificationWindowException::deadlinePassed();
@@ -318,16 +305,16 @@ class AttendanceService
      */
     private function ensureCorrectable(Attendance $mark): void
     {
-        if ($mark->record_kind !== 'session') {
+        if ($mark->record_kind !== Attendance::RECORD_SESSION) {
             throw AttendanceNotCorrectableException::forRecordKind();
         }
 
-        if ($mark->attendance_type_code === 'R') {
+        if ($mark->attendance_type_code === AttendanceType::CODE_MAKEUP) {
             throw AttendanceNotCorrectableException::forMakeup();
         }
 
-        if ($mark->attendance_type_code === 'J') {
-            $resolved = $mark->makeup_status !== 'pending'
+        if ($mark->attendance_type_code === AttendanceType::CODE_JUSTIFIED) {
+            $resolved = $mark->makeup_status !== Attendance::MAKEUP_PENDING
                 || $mark->makeupResult()->exists();
 
             if ($resolved) {
@@ -337,25 +324,49 @@ class AttendanceService
     }
 
     /**
-     * Una marca que pasa a `J` debe cumplir las reglas de la falta
-     * justificada: una pendiente, pago vigente y una por ciclo.
+     * Reglas comunes de la falta justificada: sin otra `J` pendiente, con un
+     * pago vigente y como máximo una por ciclo de pago.
+     *
+     * @param  int  $pending  Justificaciones pendientes ya consultadas por el llamador.
+     * @param  bool  $requiresReservedClass  Exige saldo para reservar la clase. Se usa en el
+     *                                       alta directa; en la corrección el saldo se
+     *                                       recalcula con la devolución del tipo anterior.
      */
-    private function ensureJustificationCanBeCorrected(Ticket $ticket, Attendance $mark): void
+    private function ensureJustificationAllowed(Ticket $ticket, string $date, int $pending, bool $requiresReservedClass = false): void
     {
-        if (Attendance::query()->pendingJustifications($ticket->id) > 0) {
+        if ($pending > 0) {
             throw JustificationAlreadyPendingException::forTicket();
         }
 
-        $date = $mark->date->toDateString();
+        if ($requiresReservedClass && $ticket->credits_balance < 1) {
+            throw InsufficientCreditsException::forReservation();
+        }
+
         $paymentDate = Payment::lastEligiblePaymentDate($ticket->student_id, $date);
 
         if ($paymentDate === null) {
             throw JustificationPaymentRequiredException::forDate();
         }
 
-        if (Attendance::query()->hasJustificationSince($ticket->id, $paymentDate, $date)) {
+        if (Attendance::query()->justificationsSince($ticket->id, $paymentDate, $date)->exists()) {
             throw JustificationAlreadyInCycleException::forPayment();
         }
+    }
+
+    /**
+     * Clases libres del ticket: saldo menos las clases reservadas por una `J`.
+     */
+    private function availableCredits(Ticket $ticket): int
+    {
+        return $ticket->credits_balance - Attendance::query()->pendingJustifications($ticket->id)->count();
+    }
+
+    /**
+     * Fecha de vencimiento de una falta justificada registrada en `$date`.
+     */
+    private function makeupDeadline(string $date): string
+    {
+        return Carbon::parse($date)->addDays(self::MAKEUP_DAYS)->toDateString();
     }
 
     /**

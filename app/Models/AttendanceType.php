@@ -13,6 +13,28 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['code', 'name', 'credit_delta'])]
 class AttendanceType extends Model
 {
+    public const CODE_PRESENT = 'P';
+
+    public const CODE_ABSENCE = 'F';
+
+    public const CODE_JUSTIFIED = 'J';
+
+    public const CODE_MAKEUP = 'R';
+
+    public const CODE_HOLIDAY = 'H';
+
+    public const CODE_SUSPENDED = 'S';
+
+    /** Códigos válidos del catálogo. */
+    public const CODES = [
+        self::CODE_PRESENT,
+        self::CODE_ABSENCE,
+        self::CODE_JUSTIFIED,
+        self::CODE_MAKEUP,
+        self::CODE_HOLIDAY,
+        self::CODE_SUSPENDED,
+    ];
+
     /**
      * La PK es el código de una letra, no un id autoincremental.
      */

@@ -25,11 +25,32 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class Attendance extends Model
 {
+    /** Marca de clase registrada en el pase de lista. */
+    public const RECORD_SESSION = 'session';
+
+    /** Resultado automático que resuelve una `J`. */
+    public const RECORD_FOLLOWUP = 'followup';
+
     /** `session` = marca de clase; `followup` = resultado automático de una `J`. */
-    public const RECORD_KINDS = ['session', 'followup'];
+    public const RECORD_KINDS = [self::RECORD_SESSION, self::RECORD_FOLLOWUP];
+
+    /** Reserva de una `J` todavía sin resolver. */
+    public const MAKEUP_PENDING = 'pending';
+
+    /** Reserva de una `J` resuelta por una reposición o seguimiento. */
+    public const MAKEUP_COMPLETED = 'completed';
+
+    public const MAKEUP_EXPIRED = 'expired';
+
+    public const MAKEUP_CANCELLED = 'cancelled';
 
     /** Estados posibles de la reserva de una `J`. */
-    public const MAKEUP_STATUSES = ['pending', 'completed', 'expired', 'cancelled'];
+    public const MAKEUP_STATUSES = [
+        self::MAKEUP_PENDING,
+        self::MAKEUP_COMPLETED,
+        self::MAKEUP_EXPIRED,
+        self::MAKEUP_CANCELLED,
+    ];
 
     /** @use HasFactory<AttendanceFactory> */
     use HasFactory;
@@ -86,41 +107,36 @@ class Attendance extends Model
     }
 
     /**
-     * Indica si el ticket ya tiene una marca de clase en la fecha indicada.
+     * Restringe a las marcas de clase del ticket en la fecha indicada.
      */
-    public function scopeAlreadyMarked(Builder $query, Ticket $ticket, string $date): bool
+    public function scopeForTicketOnDate(Builder $query, Ticket $ticket, string $date): Builder
     {
         return $query->where('ticket_id', $ticket->id)
             ->whereDate('date', $date)
-            ->where('record_kind', 'session')
-            ->exists();
+            ->where('record_kind', self::RECORD_SESSION);
     }
 
     /**
-     * Cantidad de faltas justificadas pendientes para un ticket.
-     *
-     * @return int
+     * Restringe a las faltas justificadas pendientes de un ticket.
      */
-    public function scopePendingJustifications(Builder $query, int $ticketId)
+    public function scopePendingJustifications(Builder $query, int $ticketId): Builder
     {
         return $query->where('ticket_id', $ticketId)
-            ->where('record_kind', 'session')
-            ->where('attendance_type_code', 'J')
-            ->where('makeup_status', 'pending')
-            ->count();
+            ->where('record_kind', self::RECORD_SESSION)
+            ->where('attendance_type_code', AttendanceType::CODE_JUSTIFIED)
+            ->where('makeup_status', self::MAKEUP_PENDING);
     }
 
     /**
-     * Indica si ya hay una `J` entre el pago vigente y la fecha de la falta.
+     * Restringe a las `J` entre el pago vigente y la fecha de la falta.
      */
-    public function scopeHasJustificationSince(Builder $query, int $ticketId, string $paidAt, string $date): bool
+    public function scopeJustificationsSince(Builder $query, int $ticketId, string $paidAt, string $date): Builder
     {
         return $query->where('ticket_id', $ticketId)
-            ->where('record_kind', 'session')
-            ->where('attendance_type_code', 'J')
+            ->where('record_kind', self::RECORD_SESSION)
+            ->where('attendance_type_code', AttendanceType::CODE_JUSTIFIED)
             ->whereDate('date', '>=', $paidAt)
-            ->whereDate('date', '<=', $date)
-            ->exists();
+            ->whereDate('date', '<=', $date);
     }
 
     // Metodos estaticos.
@@ -132,10 +148,7 @@ class Attendance extends Model
     {
         return static::query()
             ->whereKey($attendanceId)
-            ->where('ticket_id', $ticketId)
-            ->where('record_kind', 'session')
-            ->where('attendance_type_code', 'J')
-            ->where('makeup_status', 'pending')
+            ->pendingJustifications($ticketId)
             ->first();
     }
 }
