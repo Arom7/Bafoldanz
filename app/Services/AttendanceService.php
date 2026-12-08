@@ -12,8 +12,13 @@ use App\Exceptions\JustificationPaymentRequiredException;
 use App\Exceptions\JustificationWindowException;
 use App\Models\Attendance;
 use App\Models\AttendanceType;
+use App\Models\Group;
 use App\Models\Payment;
+use App\Models\Student;
 use App\Models\Ticket;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +32,65 @@ class AttendanceService
     private const DEADLINE_HOUR = 21;
 
     private const TIMEZONE = 'America/La_Paz';
+
+    /**
+     * Tamaño de página del pase de lista.
+     */
+    public const ROSTER_PER_PAGE = 15;
+
+    /**
+     * Consulta operativa del día: alumnos activos con su ticket, saldo,
+     * clases disponibles y las marcas registradas en la fecha.
+     *
+     * @param  array{date?: string|null, group_id?: int|string|null}  $filters
+     * @return LengthAwarePaginator<int, Student>
+     */
+    public function roster(array $filters): LengthAwarePaginator
+    {
+        $date = $filters['date'] ?? now()->toDateString();
+
+        return Student::query()
+            ->active()
+            ->whereHas('ticket')
+            ->with([
+                'registration.group.branch:id,name',
+                'registration.group.groupType:id,name',
+                'ticket',
+                'ticket.attendances' => fn ($query) => $query
+                    ->whereDate('date', $date)
+                    ->with('attendanceType:code,name')
+                    ->orderBy('record_kind'),
+            ])
+            ->withCount([
+                'attendances as pending_justifications_count' => fn (Builder $query) => $query
+                    ->where('record_kind', 'session')
+                    ->where('attendance_type_code', 'J')
+                    ->where('makeup_status', 'pending'),
+            ])
+            ->when($filters['group_id'] ?? null, function (Builder $query, int|string $groupId): void {
+                $query->whereHas('registration', function (Builder $registration) use ($groupId): void {
+                    $registration->where('group_id', $groupId);
+                });
+            })
+            ->orderBy('name')
+            ->paginate(self::ROSTER_PER_PAGE)
+            ->withQueryString();
+    }
+
+    /**
+     * Grupos activos disponibles para filtrar el pase de lista.
+     *
+     * @return Collection<int, Group>
+     */
+    public function rosterGroups(): Collection
+    {
+        return Group::query()
+            ->active()
+            ->with(['branch:id,name', 'groupType:id,name'])
+            ->orderBy('branch_id')
+            ->orderBy('hour_start')
+            ->get(['id', 'branch_id', 'group_type_id', 'hour_start', 'hour_end']);
+    }
 
     /**
      * Registra una marca de clase y actualiza el ticket en una sola

@@ -18,12 +18,17 @@ class AttendanceController extends Controller
     public function __construct(private readonly AttendanceService $attendances) {}
 
     /**
-     * Vista base de asistencia del día.
+     * Pase de lista del día: alumnos activos con saldo y marcas.
      */
     public function index(IndexAttendanceRequest $request): View
     {
+        $filters = $request->validated();
+        $filters['date'] ??= now()->toDateString();
+
         return view('attendance.index', [
-            'filters' => $request->validated(),
+            'students' => $this->attendances->roster($filters),
+            'groups' => $this->attendances->rosterGroups(),
+            'filters' => $filters,
         ]);
     }
 
