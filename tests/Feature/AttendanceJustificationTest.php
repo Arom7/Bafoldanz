@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\Ticket;
 use Database\Seeders\AttendanceTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -105,6 +106,20 @@ class AttendanceJustificationTest extends TestCase
         $this->assertSame(13, $ticket->fresh()->credits_balance);
     }
 
+    public function test_pending_justification_takes_precedence_over_a_missing_payment(): void
+    {
+        $ticket = Ticket::factory()->create();
+        $this->pendingJustification($ticket, '2026-12-05');
+
+        // Sin pago vigente, pero con una J pendiente: primero se evalúa la
+        // regla de "una pendiente" y el error cae sobre el tipo, no la fecha.
+        $this->mark($ticket, '2026-12-06', 'J')
+            ->assertSessionHasErrors('attendance_type_code')
+            ->assertSessionDoesntHaveErrors('date');
+
+        $this->assertSame(1, Attendance::count());
+    }
+
     public function test_one_justification_per_payment_cycle(): void
     {
         $ticket = $this->ticketWithPayment('2026-12-01');
@@ -158,6 +173,17 @@ class AttendanceJustificationTest extends TestCase
 
         $this->assertSame(3, Attendance::count());
         $this->assertSame(1, $ticket->fresh()->credits_balance);
+    }
+
+    private function pendingJustification(Ticket $ticket, string $date): Attendance
+    {
+        return Attendance::factory()->for($ticket)->create([
+            'date' => $date,
+            'record_kind' => 'session',
+            'attendance_type_code' => 'J',
+            'makeup_status' => 'pending',
+            'expired_at' => Carbon::parse($date)->addDays(15)->toDateString(),
+        ]);
     }
 
     private function ticketWithPayment(string $paidAt): Ticket

@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Exceptions\AttendanceAlreadyMarkedException;
 use App\Exceptions\InsufficientCreditsException;
 use App\Models\Ticket;
+use App\Services\AttendanceService;
 use Database\Seeders\AttendanceTypeSeeder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -140,6 +142,37 @@ class AttendanceStoreTest extends TestCase
 
         $this->assertDatabaseCount('attendances', 0);
         $this->assertSame(13, $ticket->fresh()->credits_balance);
+    }
+
+    public function test_unknown_attendance_type_code_is_rejected_by_validation(): void
+    {
+        $ticket = Ticket::factory()->create();
+
+        $this->from('/attendance')
+            ->post('/attendance', [
+                'ticket_id' => $ticket->id,
+                'date' => '2026-12-05',
+                'attendance_type_code' => 'X',
+            ])
+            ->assertSessionHasErrors('attendance_type_code');
+
+        $this->assertDatabaseCount('attendances', 0);
+        $this->assertSame(13, $ticket->fresh()->credits_balance);
+    }
+
+    public function test_service_rejects_an_unknown_attendance_type_code(): void
+    {
+        $ticket = Ticket::factory()->create();
+
+        // El FormRequest ya filtra códigos inválidos; este test fija la
+        // defensa del servicio para que la refactorización no la pierda.
+        $this->expectException(ModelNotFoundException::class);
+
+        app(AttendanceService::class)->register([
+            'ticket_id' => $ticket->id,
+            'date' => '2026-12-05',
+            'attendance_type_code' => 'X',
+        ]);
     }
 
     public function test_domain_exceptions_carry_their_validation_keys(): void

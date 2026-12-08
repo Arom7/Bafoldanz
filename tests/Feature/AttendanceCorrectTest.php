@@ -148,6 +148,41 @@ class AttendanceCorrectTest extends TestCase
         $this->assertSame(13, $ticket->fresh()->credits_balance);
     }
 
+    public function test_pending_justification_takes_precedence_over_a_missing_payment_when_correcting(): void
+    {
+        $ticket = Ticket::factory()->create();
+        $this->pendingJustification($ticket, '2026-12-04');
+        $absence = $this->mark($ticket, 'F', '2026-12-05');
+
+        // Sin pago vigente, pero con una J pendiente: el error cae sobre el
+        // tipo (regla de "una pendiente") y no sobre la fecha (falta de pago).
+        $this->correct($absence, 'J')
+            ->assertSessionHasErrors('attendance_type_code')
+            ->assertSessionDoesntHaveErrors('date');
+
+        $this->assertSame('F', $absence->fresh()->attendance_type_code);
+        $this->assertSame(12, $ticket->fresh()->credits_balance);
+    }
+
+    public function test_correcting_a_justification_with_a_makeup_result_is_rejected(): void
+    {
+        $ticket = Ticket::factory()->create();
+        $justification = $this->mark($ticket, 'J', '2026-12-01');
+
+        // La `J` sigue con `makeup_status = pending`, pero ya tiene una `R`
+        // que la resuelve: no se puede reescribir.
+        Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-05',
+            'attendance_type_code' => 'R',
+            'makeup_attendance_id' => $justification->id,
+        ]);
+
+        $this->correct($justification, 'F')->assertSessionHasErrors('attendance_type_code');
+
+        $this->assertSame('J', $justification->fresh()->attendance_type_code);
+        $this->assertSame('pending', $justification->fresh()->makeup_status);
+    }
+
     public function test_correcting_to_a_justification_requires_an_eligible_payment(): void
     {
         $ticket = Ticket::factory()->create();
@@ -245,6 +280,17 @@ class AttendanceCorrectTest extends TestCase
             'attendance_type_code' => $code,
             'expired_at' => $code === 'J' ? '2026-12-20' : null,
             'makeup_status' => $code === 'J' ? 'pending' : null,
+        ]);
+    }
+
+    private function pendingJustification(Ticket $ticket, string $date): Attendance
+    {
+        return Attendance::factory()->for($ticket)->create([
+            'date' => $date,
+            'record_kind' => 'session',
+            'attendance_type_code' => 'J',
+            'expired_at' => '2026-12-20',
+            'makeup_status' => 'pending',
         ]);
     }
 
