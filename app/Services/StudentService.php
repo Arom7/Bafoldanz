@@ -2,14 +2,17 @@
 
 namespace App\Services;
 
+use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Group;
 use App\Models\GroupType;
+use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Ticket;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,6 +25,14 @@ class StudentService
      * Tamaño fijo de página del listado (decisión v1).
      */
     public const PER_PAGE = 10;
+
+    /** Días calendario sin actividad antes de la baja automática. */
+    private const INACTIVITY_DAYS = 15;
+
+    /** Hora del corte diario (America/La_Paz). */
+    private const DEADLINE_HOUR = 21;
+
+    private const TIMEZONE = 'America/La_Paz';
 
     /**
      * Listado paginado con filtros y orden resueltos en backend.
@@ -163,6 +174,126 @@ class StudentService
 
             return $student;
         });
+    }
+
+    /**
+     * Baja automática por inactividad: retira a los alumnos activos que no
+     * registraron una marca de clase ni una renovación en 15 días calendario.
+     *
+     * Las `F` de seguimiento no cuentan como actividad. La baja deja el saldo
+     * del ticket en 0 y cancela una `J` pendiente sin generar seguimiento.
+     * Es idempotente: un alumno ya retirado no se vuelve a procesar.
+     *
+     * @return int Cantidad de alumnos dados de baja.
+     */
+    public function retireInactiveStudents(?Carbon $now = null): int
+    {
+        $now ??= Carbon::now(self::TIMEZONE);
+
+        $students = Student::query()
+            ->active()
+            ->whereHas('ticket')
+            ->get();
+
+        $retired = 0;
+
+        foreach ($students as $student) {
+            if ($this->retireIfInactive($student, $now)) {
+                $retired++;
+            }
+        }
+
+        return $retired;
+    }
+
+    /**
+     * Retira a un alumno si ya venció su plazo de inactividad.
+     * Revalida el estado dentro de la transacción para tolerar ejecuciones
+     * concurrentes o un reintento del scheduler.
+     */
+    private function retireIfInactive(Student $student, Carbon $now): bool
+    {
+        if (! $this->inactivityDeadlineReached($student, $now)) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($student, $now): bool {
+            $locked = Student::query()->lockForUpdate()->find($student->id);
+
+            if ($locked === null || ! $locked->active) {
+                return false;
+            }
+
+            $ticket = Ticket::query()
+                ->where('student_id', $locked->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($ticket === null) {
+                return false;
+            }
+
+            // El ticket queda bloqueado antes de recalcular: una marca
+            // concurrente que reinicie el plazo ya estará visible aquí.
+            $locked->setRelation('ticket', $ticket);
+
+            if (! $this->inactivityDeadlineReached($locked, $now)) {
+                return false;
+            }
+
+            // Una `J` pendiente se cancela al retirar; nunca genera `F`.
+            Attendance::query()
+                ->pendingJustifications($ticket->id)
+                ->update(['makeup_status' => Attendance::MAKEUP_CANCELLED]);
+
+            $ticket->update(['credits_balance' => 0]);
+
+            $locked->update([
+                'active' => false,
+                'is_promo' => false,
+                'retired_at' => $now->toDateString(),
+            ]);
+
+            return true;
+        });
+    }
+
+    /**
+     * Indica si el alumno cumplió 15 días sin una marca de clase ni una
+     * renovación, contados desde la última actividad (o desde su alta).
+     */
+    private function inactivityDeadlineReached(Student $student, Carbon $now): bool
+    {
+        $deadline = Carbon::parse($this->lastActivityDate($student), self::TIMEZONE)
+            ->addDays(self::INACTIVITY_DAYS)
+            ->setTime(self::DEADLINE_HOUR, 0);
+
+        return $now->greaterThanOrEqualTo($deadline);
+    }
+
+    /**
+     * Fecha de la última actividad que reinicia el plazo: la marca de clase
+     * más reciente, el pago vigente más reciente o `enrolled_at` (alta o
+     * reactivación). Nunca usa las `F` de seguimiento.
+     */
+    private function lastActivityDate(Student $student): string
+    {
+        $lastSession = Attendance::query()
+            ->where('ticket_id', $student->ticket?->id)
+            ->where('record_kind', Attendance::RECORD_SESSION)
+            ->max('date');
+
+        $lastPayment = Payment::query()
+            ->where('student_id', $student->id)
+            ->whereNull('voided_at')
+            ->max('paid_at');
+
+        return collect([
+            $student->enrolled_at?->toDateString(),
+            $lastSession,
+            $lastPayment,
+        ])->filter()->max()
+            ?? Carbon::now(self::TIMEZONE)->toDateString();
     }
 
     /**

@@ -165,6 +165,32 @@ class TicketIndexTest extends TestCase
             ->assertSee('Repone la falta del 02/12/2026');
     }
 
+    public function test_detail_shows_a_followup_mark_for_an_expired_justification(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 12]);
+
+        $justification = Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-05',
+            'attendance_type_code' => 'J',
+            'makeup_status' => 'expired',
+            'expired_at' => '2026-12-20',
+        ]);
+
+        Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-20',
+            'record_kind' => 'followup',
+            'attendance_type_code' => 'F',
+            'makeup_attendance_id' => $justification->id,
+        ]);
+
+        $this->get(route('tickets.show', $ticket))
+            ->assertOk()
+            ->assertSee('Seguimiento')
+            ->assertSee('Vencida')
+            ->assertSee('Cierra la falta del 05/12/2026');
+    }
+
     public function test_detail_shows_empty_state_without_marks(): void
     {
         $student = Student::factory()->create();

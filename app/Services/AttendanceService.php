@@ -195,6 +195,41 @@ class AttendanceService
     }
 
     /**
+     * Cierre diario de faltas justificadas vencidas: cuando no hubo
+     * reposición antes de las 21:00 de `expired_at`, crea la `F` de
+     * seguimiento, marca la reserva como expirada y consume la clase.
+     *
+     * Es idempotente: una `J` ya resuelta o expirada no se vuelve a procesar.
+     *
+     * @return int Cantidad de justificaciones cerradas.
+     */
+    public function closeExpiredJustifications(?Carbon $now = null): int
+    {
+        $now ??= Carbon::now(self::TIMEZONE);
+        $today = $now->toDateString();
+
+        $candidates = Attendance::query()
+            ->where('record_kind', Attendance::RECORD_SESSION)
+            ->where('attendance_type_code', AttendanceType::CODE_JUSTIFIED)
+            ->where('makeup_status', Attendance::MAKEUP_PENDING)
+            ->whereDate('expired_at', '<=', $today)
+            ->whereDoesntHave('makeupResult')
+            ->orderBy('expired_at')
+            ->orderBy('id')
+            ->get();
+
+        $closed = 0;
+
+        foreach ($candidates as $justification) {
+            if ($this->expireJustification($justification, $now)) {
+                $closed++;
+            }
+        }
+
+        return $closed;
+    }
+
+    /**
      * Marca de clase normal (`P`, `F`, `H`, `S`). Las que consumen exigen
      * una clase libre: el saldo menos las clases reservadas por una `J`.
      */
@@ -264,6 +299,62 @@ class AttendanceService
         $ticket->decrement('credits_balance', 1);
 
         return $makeup;
+    }
+
+    /**
+     * Cierra una `J` vencida en una transacción: crea la `F` de
+     * seguimiento, deja la reserva expirada y descuenta la clase reservada.
+     */
+    private function expireJustification(Attendance $justification, Carbon $now): bool
+    {
+        return DB::transaction(function () use ($justification, $now): bool {
+            $locked = Attendance::query()->lockForUpdate()->find($justification->id);
+
+            if ($locked === null || ! $this->isExpired($locked, $now)) {
+                return false;
+            }
+
+            $ticket = Ticket::query()->lockForUpdate()->find($locked->ticket_id);
+
+            if ($ticket === null) {
+                return false;
+            }
+
+            $ticket->attendances()->create([
+                'date' => $locked->expired_at->toDateString(),
+                'record_kind' => Attendance::RECORD_FOLLOWUP,
+                'attendance_type_code' => AttendanceType::CODE_ABSENCE,
+                'makeup_attendance_id' => $locked->id,
+            ]);
+
+            $locked->update(['makeup_status' => Attendance::MAKEUP_EXPIRED]);
+
+            if ($ticket->credits_balance > 0) {
+                $ticket->decrement('credits_balance');
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * Indica si la `J` sigue pendiente, sin resultado vinculado y ya pasó
+     * el corte de las 21:00 de su vencimiento.
+     */
+    private function isExpired(Attendance $justification, Carbon $now): bool
+    {
+        if ($justification->record_kind !== Attendance::RECORD_SESSION
+            || $justification->attendance_type_code !== AttendanceType::CODE_JUSTIFIED
+            || $justification->makeup_status !== Attendance::MAKEUP_PENDING
+            || $justification->expired_at === null
+            || $justification->makeupResult()->exists()) {
+            return false;
+        }
+
+        $deadline = Carbon::parse($justification->expired_at->toDateString(), self::TIMEZONE)
+            ->setTime(self::DEADLINE_HOUR, 0);
+
+        return $now->greaterThanOrEqualTo($deadline);
     }
 
     /**
