@@ -50,7 +50,7 @@ En la interfaz se les llama "bailarines"; en el código, `Student` (glosario en 
 - La clase reservada por una falta justificada (`J`) permanece dentro de `credits_balance` y solo la consumen la `R` o la `F` de seguimiento que resuelven esa `J`; mientras esté pendiente, no puede usarse por otra marca.
 - Las asistencias son el historial de marcas del ticket y sus correcciones. El saldo debe cuadrar con las operaciones que lo modifican (clases iniciales, renovaciones, marcas con descuento y ajustes de baja).
 - Al **dar de baja** se conserva el ticket y su historial, pero el saldo queda en **0**. Al **reactivar** se conserva el mismo ticket y se cargan **13 clases nuevas**. La separación del historial por reincorporación queda para una versión posterior.
-- La **baja automática** se registra con `active = false` y `retired_at` igual a la fecha en que se ejecuta. El saldo también queda en 0.
+- La **baja automática** se registra con `active = false`, `is_promo = false` y `retired_at` igual a la fecha en que se ejecuta. El saldo también queda en 0 y una `J` pendiente se cancela sin generar `F`.
 - El plazo de baja se reinicia con cualquier marca de clase (`session`) o con una renovación. Si no ocurre ninguna de las dos en **15 días calendario** desde la última marca, renovación o —si aún no hay ninguna— desde `enrolled_at`, el alumno pasa a baja automática. Las `F` de seguimiento generadas por el vencimiento de una `J` **no** cuentan como una marca nueva para este plazo.
 
 ## Asistencia
@@ -62,7 +62,7 @@ En la interfaz se les llama "bailarines"; en el código, `Student` (glosario en 
   - `R` — Reposición (-1)
   - `H` — Feriado (-1 clase)
   - `S` — Suspendida por academia (0 clases)
-- Un alumno no puede tener más de una marca de clase (`session`) registrada por día. Si se corrige una marca, se conserva la marca vigente del día y un historial append-only con el valor anterior, el nuevo y la fecha del cambio. Las correcciones solo las realizan las directoras.
+- Un alumno no puede tener más de una marca de clase (`session`) registrada por día. Si se corrige una marca, se actualiza la marca vigente del día y se recalcula el saldo en la misma transacción; en v1 no se conserva historial append-only (decisión 2026-12-05). Las correcciones solo las realizan las directoras.
 - El flujo de falta justificada es especial:
   - Para registrar una `J` se revisa el último pago vigente cuya `paid_at` sea anterior o igual a la fecha de la falta. Si no existe un pago elegible, no se permite la `J`.
   - No debe existir otra `J` desde ese pago hasta la fecha de la falta: se permite **una falta justificada por pago**. Además, solo puede haber **una `J` pendiente** por alumno.

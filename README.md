@@ -38,6 +38,17 @@ La aplicación queda en `http://localhost:8000`.
 | `PUT` | `/students/{id}` | Actualiza datos y el grupo de la inscripción |
 | `GET` | `/students/{id}/reactivate` | Formulario para renegociar la reactivación |
 | `PATCH` | `/students/{id}/toggle` | Retira o reactiva al bailarín |
+| `GET` | `/attendance` | Pase de lista del día con filtro por grupo y saldo |
+| `POST` | `/attendance` | Registra una marca de asistencia por ticket y día |
+| `PATCH` | `/attendance/{id}/correct` | Corrige una marca y recalcula el saldo |
+| `GET` | `/tickets` | Listado de tickets con saldo y estado |
+| `GET` | `/tickets/{id}` | Detalle del ticket con su historial de marcas |
+
+### Filtros del listado (`GET /tickets`)
+
+- `search` — búsqueda por nombre del bailarín
+- `status` — `active` \| `retired`
+- `page` — página del paginador
 
 ### Filtros del listado (`GET /students`)
 

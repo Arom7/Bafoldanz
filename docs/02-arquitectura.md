@@ -149,9 +149,9 @@ PUT    /students/{id}                     # actualizar (nombre, grupo, sucursal,
 PATCH  /students/{id}/toggle              # retirar / reactivar (reactivar exige pago y suma 13 clases)
 GET    /attendance                        # asistencia del día + filtro de grupo + saldo del ticket
 POST   /attendance                        # registrar una marca de clase (una session por ticket+día)
-PATCH  /attendance/{id}/correct           # corregir una marca y guardar historial append-only
+PATCH  /attendance/{id}/correct           # corregir una marca y recalcular el saldo (sin historial en v1)
 GET    /tickets                           # listado de tickets con saldo y estado
-GET    /tickets/{id}                      # detalle: saldo, marcas, J pendientes y correcciones
+GET    /tickets/{id}                      # detalle: saldo, marcas y estado de J/R (sin historial de correcciones)
 GET    /payments                          # estado por mes (?month=) + listado últimos 30
 POST   /payments                          # registrar mensualidad; suma 13 clases al ticket
 PATCH  /payments/{id}/void                # anular pago: saldo 0, cierra J pendiente y da de baja
@@ -162,7 +162,7 @@ PATCH  /finance/movements/{id}/void       # anular movimiento (auditoría)
 
 (En v1 los catálogos `branches`, `group_types` y `groups` se cargan con **seeders**; su CRUD administrable va en v1.1 — ver `04-plan-migracion.md`.)
 
-**Tareas programadas:** a las 21:00 de `America/La_Paz` se ejecutan, como operaciones idempotentes, el cierre de reposiciones vencidas (`AttendanceService`) y la baja automática por inactividad (`StudentService`). El cierre de vencimientos se procesa **antes** de las bajas para resolver cualquier `J` pendiente. Ambas viven en comandos de `app/Console/Commands` y se registran en el scheduler; no usan colas ni supervisor. La renovación de 13 clases forma parte de `PaymentService`/`TicketService` y no de la tarea de baja.
+**Tareas programadas:** a las 21:00 de `America/La_Paz` se ejecutan, como operaciones idempotentes, el cierre de reposiciones vencidas (`attendance:close-expired` → `AttendanceService`) y la baja automática por inactividad (`students:retire-inactive` → `StudentService`). El cierre de vencimientos se procesa **antes** de las bajas para resolver cualquier `J` pendiente. Ambas viven en comandos de `app/Console/Commands` y se registran en el scheduler; no usan colas ni supervisor. La renovación de 13 clases forma parte de `PaymentService`/`TicketService` y no de la tarea de baja.
 
 ## Glosario (negocio ↔ código)
 
