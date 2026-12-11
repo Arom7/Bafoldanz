@@ -105,7 +105,7 @@
                             @if ($mark->resolvedMakeup)
                                 <p class="mt-1 inline-flex items-center gap-1 text-xs text-muted">
                                     <span class="material-symbols-outlined icon-sm text-secondary" aria-hidden="true">published_with_changes</span>
-                                    Repone la falta del {{ $mark->resolvedMakeup->date->format('d/m/Y') }}
+                                    {{ $isFollowup ? 'Cierra' : 'Repone' }} la falta del {{ $mark->resolvedMakeup->date->format('d/m/Y') }}
                                 </p>
                             @endif
                         </div>

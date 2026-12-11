@@ -441,7 +441,7 @@
     .ui-modal-actions .btn-secondary { width: 100%; }
 }
 
-.pill-ok { border-radius: 9999px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--color-success); background: rgba(0, 230, 118, 0.10); border: 1px solid rgba(0, 230, 118, 0.30); }
+.pill-ok { border-radius: 9999px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--color-tertiary); background: rgba(34, 211, 238, 0.10); border: 1px solid rgba(34, 211, 238, 0.30); }
 .pill-danger { border-radius: 9999px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--color-danger); background: rgba(255, 180, 171, 0.10); border: 1px solid rgba(255, 180, 171, 0.30); }
 
 .empty-state {
@@ -491,6 +491,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .animate-pulse {
+        animation: none;
+    }
+
     .btn-primary:hover,
     .btn-primary:active {
         transform: none;

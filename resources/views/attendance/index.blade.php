@@ -5,146 +5,148 @@
 @section('content')
     @php
         $selectedDate = $filters['date'] ?? now()->toDateString();
-        $hasFilters = filled($filters['group_id'] ?? null);
+        $selectedBranch = $filters['branch_id'] ?? null;
+        $selectedGroup = $filters['group_id'] ?? null;
+        $search = $filters['search'] ?? '';
+        $dateLabel = ($selectedDate === now()->toDateString() ? 'Hoy · ' : '')
+            . \Illuminate\Support\Carbon::parse($selectedDate)->translatedFormat('j \d\e F');
     @endphp
 
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-            <p class="font-sans text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Operación</p>
-            <h1 class="font-sans text-2xl font-bold tracking-tight text-white md:text-3xl">Asistencia</h1>
+    <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-3">
+            <span
+                class="inline-flex items-center gap-1.5 rounded-full border border-tertiary/30 bg-tertiary/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-tertiary">
+                <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-tertiary" aria-hidden="true"></span>
+                Asistencia en vivo
+            </span>
+            <span class="text-[13px] font-medium text-muted">{{ $dateLabel }}</span>
         </div>
+        <h1 class="font-sans text-2xl font-bold tracking-tight text-white md:text-3xl">Control de Asistencia</h1>
     </div>
 
-    <form method="GET" action="{{ route('attendance.index') }}"
-        class="rounded-3xl border border-border bg-surface p-4 md:p-5">
-        <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2 text-sm font-semibold text-white">
-                <span class="material-symbols-outlined icon-sm text-primary" aria-hidden="true">calendar_month</span>
-                <span>Pase de lista</span>
+    <div class="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar por sede">
+        <span class="mr-1 flex shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <span class="material-symbols-outlined icon-sm text-primary" aria-hidden="true">location_on</span>
+            Sede:
+        </span>
+
+        <button type="button" data-branch-filter="" aria-pressed="false"
+            class="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-surface aria-pressed:border-primary/60 aria-pressed:bg-primary aria-pressed:text-white aria-pressed:shadow-lg aria-pressed:shadow-primary/30">
+            <span class="hidden h-1.5 w-1.5 rounded-full bg-white group-aria-pressed:block" aria-hidden="true"></span>
+            Todas
+        </button>
+
+        @foreach ($branches as $branch)
+            <button type="button" data-branch-filter="{{ $branch->id }}" aria-pressed="false"
+                class="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-surface aria-pressed:border-primary/60 aria-pressed:bg-primary aria-pressed:text-white aria-pressed:shadow-lg aria-pressed:shadow-primary/30">
+                <span class="hidden h-1.5 w-1.5 rounded-full bg-white group-aria-pressed:block" aria-hidden="true"></span>
+                {{ $branch->name }}
+            </button>
+        @endforeach
+    </div>
+
+    <section class="relative overflow-hidden rounded-2xl border border-violet/25 bg-surface p-4">
+        <div class="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-tertiary/10" aria-hidden="true"></div>
+
+        <div class="relative flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <span class="material-symbols-outlined icon-sm text-primary" aria-hidden="true">diversity_3</span>
+                Seleccionar grupo / horario
             </div>
-            @if ($hasFilters)
-                <a href="{{ route('attendance.index', ['date' => $selectedDate]) }}"
-                    class="text-xs font-bold text-muted transition-colors hover:text-white">Limpiar filtro</a>
-            @endif
+            <div class="flex shrink-0 items-center gap-1.5 text-xs text-muted">
+                <span class="material-symbols-outlined icon-sm text-tertiary" aria-hidden="true">group</span>
+                <span class="font-semibold text-white">{{ $students->total() }}</span>
+                {{ $students->total() === 1 ? 'bailarín' : 'bailarines' }}
+            </div>
         </div>
 
-        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-12">
-            <div class="xl:col-span-3">
-                <label for="date"
-                    class="mb-1.5 block font-sans text-[11px] font-bold uppercase tracking-wider text-muted">Fecha</label>
-                <input id="date" name="date" type="date" value="{{ $selectedDate }}"
-                    class="field-focus-border h-12 w-full rounded-xl border border-border bg-input px-4 font-body text-base text-text">
-            </div>
+        <div class="relative mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar por grupo y horario">
+            <button type="button" data-group-filter="" aria-pressed="false"
+                class="group min-w-[110px] shrink-0 rounded-xl border border-border bg-surface-alt/60 p-2.5 text-left transition-colors hover:bg-surface-alt aria-pressed:border-primary/60 aria-pressed:bg-primary/15 aria-pressed:shadow-md aria-pressed:shadow-primary/10">
+                <span class="block truncate font-sans text-[13px] font-bold text-white">Todos</span>
+                <span class="mt-1 flex items-center gap-1 text-[11px] text-muted group-aria-pressed:font-semibold group-aria-pressed:text-primary">
+                    <span class="material-symbols-outlined text-[13px]" aria-hidden="true">groups</span>
+                    Todos los grupos
+                </span>
+            </button>
 
-            <div class="xl:col-span-6">
-                <label for="group_id"
-                    class="mb-1.5 block font-sans text-[11px] font-bold uppercase tracking-wider text-muted">Grupo</label>
-                <div class="relative">
-                    <select id="group_id" name="group_id"
-                        class="field-focus-border h-12 w-full appearance-none rounded-xl border border-border bg-input px-4 pr-10 font-body text-sm text-text">
-                        <option value="">Todos los grupos</option>
-                        @foreach ($groups as $group)
-                            <option value="{{ $group->id }}" @selected((string) ($filters['group_id'] ?? '') === (string) $group->id)>
-                                {{ $group->branch?->name }} · {{ $group->groupType?->name }} ·
-                                {{ $group->hour_start }}–{{ $group->hour_end }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <span class="material-symbols-outlined icon-md pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-hidden="true">expand_more</span>
-                </div>
-            </div>
-
-            <div class="flex sm:col-span-2 xl:col-span-3 xl:items-end">
-                <button type="submit" class="btn-primary h-12 min-h-12 w-full px-4 text-sm">
-                    <span class="material-symbols-outlined icon-sm" aria-hidden="true">search</span>
-                    <span>Ver día</span>
+            @forelse ($groups as $group)
+                <button type="button" data-group-filter="{{ $group->id }}" data-group-branch="{{ $group->branch_id }}"
+                    aria-pressed="false"
+                    class="group min-w-[140px] shrink-0 rounded-xl border border-border bg-surface-alt/60 p-2.5 text-left transition-colors hover:bg-surface-alt aria-pressed:border-primary/60 aria-pressed:bg-primary/15 aria-pressed:shadow-md aria-pressed:shadow-primary/10">
+                    <span class="flex items-center justify-between gap-2">
+                        <span class="truncate font-sans text-[13px] font-bold text-white">{{ $group->groupType?->name }}</span>
+                        <span class="hidden h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary group-aria-pressed:block" aria-hidden="true"></span>
+                    </span>
+                    <span class="mt-1 flex items-center gap-1 truncate text-[11px] text-muted group-aria-pressed:font-semibold group-aria-pressed:text-primary">
+                        <span class="material-symbols-outlined text-[13px]" aria-hidden="true">schedule</span>
+                        {{ $group->hour_start }}–{{ $group->hour_end }} · {{ $group->branch?->name }}
+                    </span>
                 </button>
-            </div>
+            @empty
+                <p class="py-2 text-xs text-muted">No hay grupos activos para la sede seleccionada.</p>
+            @endforelse
         </div>
+    </section>
+
+    <form method="GET" action="{{ route('attendance.index') }}" data-attendance-filters
+        class="flex flex-col gap-2 sm:flex-row">
+        <input type="hidden" name="branch_id" value="{{ $selectedBranch ?? '' }}" data-filter-input="branch">
+        <input type="hidden" name="group_id" value="{{ $selectedGroup ?? '' }}" data-filter-input="group">
+
+        <div class="relative flex-1">
+            <label for="search" class="sr-only">Buscar bailarín por nombre</label>
+            <span class="material-symbols-outlined icon-md pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" aria-hidden="true">search</span>
+            <input id="search" name="search" type="search" value="{{ $search }}" maxlength="100"
+                data-filter-input="search" placeholder="Buscar bailarín por nombre..."
+                class="field-focus-border h-12 w-full rounded-xl border border-border bg-input pr-4 pl-11 font-body text-sm text-text placeholder:text-muted/60">
+        </div>
+
+        <div class="sm:w-44">
+            <label for="date" class="sr-only">Fecha del pase de lista</label>
+            <input id="date" name="date" type="date" value="{{ $selectedDate }}" data-filter-input="date"
+                class="field-focus-border h-12 w-full rounded-xl border border-border bg-input px-4 font-body text-sm text-text">
+        </div>
+
+        <button type="submit" class="btn-primary h-12 min-h-12 shrink-0 px-4 text-sm">
+            <span class="material-symbols-outlined icon-sm" aria-hidden="true">search</span>
+            <span>Buscar</span>
+        </button>
     </form>
 
-    <section class="overflow-hidden rounded-3xl border border-border bg-surface">
-        <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-4 md:px-5">
+    <section class="flex flex-col gap-3">
+        <div class="flex items-end justify-between gap-3">
             <div>
                 <h2 class="font-sans text-base font-bold text-white">Lista del día</h2>
                 <p class="text-xs text-muted">
                     {{ \Illuminate\Support\Carbon::parse($selectedDate)->translatedFormat('l j \d\e F Y') }}
                 </p>
             </div>
-            <span class="shrink-0 rounded-full border border-border bg-surface-alt px-3 py-1 text-xs font-bold text-muted">
-                {{ $students->total() }} {{ $students->total() === 1 ? 'bailarín' : 'bailarines' }}
-            </span>
+            <div class="flex shrink-0 items-center gap-3">
+                <button type="button" data-clear-attendance-filters hidden
+                    class="text-xs font-bold text-muted transition-colors hover:text-white">
+                    Limpiar filtros
+                </button>
+                <span class="rounded-full border border-border bg-surface-alt px-3 py-1 text-xs font-bold text-muted">
+                    {{ $students->total() }} {{ $students->total() === 1 ? 'bailarín' : 'bailarines' }}
+                </span>
+            </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 md:p-5 xl:grid-cols-3">
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
             @forelse ($students as $student)
-                @php
-                    $ticket = $student->ticket;
-                    $marks = $ticket?->attendances ?? collect();
-                    $mark = $marks->firstWhere('record_kind', 'session');
-                    $pending = (int) ($student->pending_justifications_count ?? 0);
-                    $balance = $ticket?->credits_balance ?? 0;
-                    $available = max(0, $balance - $pending);
-                    $group = $student->registration?->group;
-
-                    $markClass = match ($mark?->attendance_type_code) {
-                        'P' => 'pill-ok',
-                        'F' => 'pill-danger',
-                        default => 'rounded-full border border-border bg-surface-alt px-2 py-0.5 text-[11px] font-bold text-muted',
-                    };
-                @endphp
-                <article class="flex flex-col rounded-2xl border border-border bg-surface-alt p-4 transition-colors hover:border-primary/60">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="truncate font-sans text-[15px] font-bold text-white">{{ $student->name }}</p>
-                            <p class="mt-1 truncate text-xs text-muted">
-                                @if ($group)
-                                    {{ $group->groupType?->name }} · {{ $group->branch?->name }}
-                                @else
-                                    Sin grupo asignado
-                                @endif
-                            </p>
-                        </div>
-                        @if ($mark)
-                            <span class="{{ $markClass }} shrink-0">
-                                {{ $mark->attendanceType?->name ?? $mark->attendance_type_code }}
-                            </span>
-                        @else
-                            <span class="shrink-0 rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] font-bold text-muted">
-                                Sin marca
-                            </span>
-                        @endif
-                    </div>
-
-                    <div class="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/70 pt-4 text-xs">
-                        <span class="inline-flex items-center gap-1.5 font-bold text-white">
-                            <span class="material-symbols-outlined icon-sm text-secondary" aria-hidden="true">confirmation_number</span>
-                            {{ $balance }} {{ $balance === 1 ? 'clase' : 'clases' }}
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 text-muted">
-                            <span class="material-symbols-outlined icon-sm text-muted/80" aria-hidden="true">event_available</span>
-                            {{ $available }} {{ $available === 1 ? 'disponible' : 'disponibles' }}
-                        </span>
-                    </div>
-
-                    @if ($pending > 0)
-                        <p class="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-surface px-3 py-2 text-[11px] text-muted">
-                            <span class="material-symbols-outlined icon-sm text-secondary" aria-hidden="true">pending_actions</span>
-                            {{ $pending }} {{ $pending === 1 ? 'justificación pendiente' : 'justificaciones pendientes' }}
-                        </p>
-                    @endif
-                </article>
+                @include('attendance.partials._student-card', ['student' => $student])
             @empty
                 <div class="empty-state col-span-full p-8">
                     <span class="material-symbols-outlined mb-3 text-4xl text-muted/60" aria-hidden="true">event_busy</span>
                     <h3 class="mb-2 font-sans text-base font-bold text-white">Sin bailarines</h3>
-                    <p class="text-sm text-muted">No hay bailarines activos para la fecha y el grupo seleccionados.</p>
+                    <p class="text-sm text-muted">No hay bailarines activos para la fecha, la sede y el grupo seleccionados.</p>
                 </div>
             @endforelse
         </div>
 
         @if ($students->hasPages())
-            <div class="flex flex-col gap-3 border-t border-border px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between md:px-5">
+            <div class="flex flex-col gap-3 border-t border-border px-1 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <span class="text-xs text-muted">{{ $students->firstItem() }}–{{ $students->lastItem() }} de
                     {{ $students->total() }}</span>
                 <div class="flex items-center justify-between gap-3 sm:justify-end">
