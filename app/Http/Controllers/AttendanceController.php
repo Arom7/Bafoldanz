@@ -27,7 +27,8 @@ class AttendanceController extends Controller
 
         return view('attendance.index', [
             'students' => $this->attendances->roster($filters),
-            'groups' => $this->attendances->rosterGroups(),
+            'groups' => $this->attendances->rosterGroups($filters['branch_id'] ?? null),
+            'branches' => $this->attendances->rosterBranches(),
             'filters' => $filters,
         ]);
     }

@@ -12,6 +12,7 @@ use App\Exceptions\JustificationPaymentRequiredException;
 use App\Exceptions\JustificationWindowException;
 use App\Models\Attendance;
 use App\Models\AttendanceType;
+use App\Models\Branch;
 use App\Models\Group;
 use App\Models\Payment;
 use App\Models\Student;
@@ -45,7 +46,7 @@ class AttendanceService
      * Consulta operativa del día: alumnos activos con su ticket, saldo,
      * clases disponibles y las marcas registradas en la fecha.
      *
-     * @param  array{date?: string|null, group_id?: int|string|null}  $filters
+     * @param  array{date?: string|null, search?: string|null, branch_id?: int|string|null, group_id?: int|string|null}  $filters
      * @return LengthAwarePaginator<int, Student>
      */
     public function roster(array $filters): LengthAwarePaginator
@@ -70,6 +71,14 @@ class AttendanceService
                     ->where('attendance_type_code', AttendanceType::CODE_JUSTIFIED)
                     ->where('makeup_status', Attendance::MAKEUP_PENDING),
             ])
+            ->when($filters['search'] ?? null, function (Builder $query, string $search): void {
+                $query->where('name', 'like', '%'.$search.'%');
+            })
+            ->when($filters['branch_id'] ?? null, function (Builder $query, int|string $branchId): void {
+                $query->whereHas('registration.group', function (Builder $group) use ($branchId): void {
+                    $group->where('branch_id', $branchId);
+                });
+            })
             ->when($filters['group_id'] ?? null, function (Builder $query, int|string $groupId): void {
                 $query->whereHas('registration', function (Builder $registration) use ($groupId): void {
                     $registration->where('group_id', $groupId);
@@ -81,14 +90,29 @@ class AttendanceService
     }
 
     /**
+     * Sedes disponibles para filtrar el pase de lista.
+     *
+     * @return Collection<int, Branch>
+     */
+    public function rosterBranches(): Collection
+    {
+        return Branch::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    /**
      * Grupos activos disponibles para filtrar el pase de lista.
      *
      * @return Collection<int, Group>
      */
-    public function rosterGroups(): Collection
+    public function rosterGroups(int|string|null $branchId = null): Collection
     {
         return Group::query()
             ->active()
+            ->when($branchId, function (Builder $query, int|string $branchId): void {
+                $query->where('branch_id', $branchId);
+            })
             ->with(['branch:id,name', 'groupType:id,name'])
             ->orderBy('branch_id')
             ->orderBy('hour_start')

@@ -25,6 +25,8 @@ class IndexAttendanceRequest extends FormRequest
     {
         return [
             'date' => ['nullable', 'date_format:Y-m-d'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'group_id' => ['nullable', 'integer', 'exists:groups,id'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];

@@ -15,6 +15,7 @@ use Tests\TestCase;
 /**
  * F1-03 — Ruta base de asistencia: responde y valida sus filtros mínimos.
  * F2-05 — Pase de lista: filtro por grupo, saldo y estado por ticket.
+ * Rediseño VS-1 — Filtros de sede y búsqueda por nombre resueltos en backend.
  */
 class AttendanceIndexTest extends TestCase
 {
@@ -175,5 +176,155 @@ class AttendanceIndexTest extends TestCase
         $response->assertOk();
 
         $this->assertSame(now()->toDateString(), $response->viewData('filters')['date']);
+    }
+
+    public function test_search_filter_is_limited_to_100_characters(): void
+    {
+        $this->from('/attendance')
+            ->get('/attendance?search='.str_repeat('a', 101))
+            ->assertRedirect('/attendance')
+            ->assertSessionHasErrors('search');
+    }
+
+    public function test_branch_filter_must_exist(): void
+    {
+        $this->from('/attendance')
+            ->get('/attendance?branch_id=999')
+            ->assertRedirect('/attendance')
+            ->assertSessionHasErrors('branch_id');
+    }
+
+    public function test_index_exposes_the_branches_catalog(): void
+    {
+        $norte = Branch::factory()->norte()->create();
+        $centro = Branch::factory()->centro()->create();
+
+        $response = $this->get('/attendance');
+
+        $response->assertOk();
+
+        $branches = $response->viewData('branches');
+
+        $this->assertSame([$centro->id, $norte->id], $branches->pluck('id')->all());
+    }
+
+    public function test_group_catalog_is_filtered_by_the_selected_branch(): void
+    {
+        $centro = Branch::factory()->centro()->create();
+        $norte = Branch::factory()->norte()->create();
+
+        $centroGroup = Group::factory()->for($centro)->create();
+        $norteGroup = Group::factory()->for($norte)->create();
+
+        $response = $this->get('/attendance?branch_id='.$centro->id);
+
+        $response->assertOk();
+
+        $groups = $response->viewData('groups');
+
+        $this->assertSame([$centroGroup->id], $groups->pluck('id')->all());
+        $this->assertNotContains($norteGroup->id, $groups->pluck('id')->all());
+    }
+
+    public function test_roster_filters_by_branch(): void
+    {
+        $centro = Branch::factory()->centro()->create();
+        $norte = Branch::factory()->norte()->create();
+
+        $ana = Student::factory()->forGroup(Group::factory()->for($centro)->create())->create(['name' => 'Ana Centro']);
+        Ticket::factory()->for($ana)->create();
+
+        $beto = Student::factory()->forGroup(Group::factory()->for($norte)->create())->create(['name' => 'Beto Norte']);
+        Ticket::factory()->for($beto)->create();
+
+        $response = $this->get('/attendance?branch_id='.$centro->id);
+
+        $response->assertOk()
+            ->assertSee('Ana Centro')
+            ->assertDontSee('Beto Norte');
+
+        $this->assertSame(1, $response->viewData('students')->total());
+    }
+
+    public function test_roster_filters_by_student_name(): void
+    {
+        $group = Group::factory()->create();
+
+        $ana = Student::factory()->forGroup($group)->create(['name' => 'Ana Quispe']);
+        Ticket::factory()->for($ana)->create();
+
+        $beto = Student::factory()->forGroup($group)->create(['name' => 'Beto Mamani']);
+        Ticket::factory()->for($beto)->create();
+
+        $response = $this->get('/attendance?search=Quispe');
+
+        $response->assertOk()
+            ->assertSee('Ana Quispe')
+            ->assertDontSee('Beto Mamani');
+
+        $this->assertSame(1, $response->viewData('students')->total());
+    }
+
+    public function test_roster_combines_branch_group_and_search_filters(): void
+    {
+        $centro = Branch::factory()->centro()->create();
+        $norte = Branch::factory()->norte()->create();
+
+        $centroGroup = Group::factory()->for($centro)->create();
+        $norteGroup = Group::factory()->for($norte)->create();
+
+        $match = Student::factory()->forGroup($centroGroup)->create(['name' => 'Ana Quispe']);
+        Ticket::factory()->for($match)->create();
+
+        $sameBranch = Student::factory()->forGroup($centroGroup)->create(['name' => 'Beto Mamani']);
+        Ticket::factory()->for($sameBranch)->create();
+
+        $sameName = Student::factory()->forGroup($norteGroup)->create(['name' => 'Ana Condori']);
+        Ticket::factory()->for($sameName)->create();
+
+        $response = $this->get('/attendance?'.http_build_query([
+            'branch_id' => $centro->id,
+            'group_id' => $centroGroup->id,
+            'search' => 'Quispe',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('Ana Quispe')
+            ->assertDontSee('Beto Mamani')
+            ->assertDontSee('Ana Condori');
+
+        $this->assertSame(1, $response->viewData('students')->total());
+    }
+
+    public function test_pagination_links_keep_the_attendance_filters(): void
+    {
+        $branch = Branch::factory()->centro()->create();
+        $group = Group::factory()->for($branch)->create();
+
+        foreach (range(1, 16) as $i) {
+            $student = Student::factory()->forGroup($group)->create(['name' => sprintf('Bailarín %02d', $i)]);
+            Ticket::factory()->for($student)->create();
+        }
+
+        $response = $this->get('/attendance?'.http_build_query([
+            'branch_id' => $branch->id,
+            'group_id' => $group->id,
+            'search' => 'Bailarín',
+            'date' => '2026-12-05',
+        ]));
+
+        $response->assertOk();
+
+        $students = $response->viewData('students');
+
+        $this->assertSame(16, $students->total());
+        $this->assertCount(15, $students->items());
+
+        $nextPageUrl = $students->nextPageUrl();
+
+        $this->assertStringContainsString('branch_id='.$branch->id, $nextPageUrl);
+        $this->assertStringContainsString('group_id='.$group->id, $nextPageUrl);
+        $this->assertStringContainsString('search=Bailar', $nextPageUrl);
+        $this->assertStringContainsString('date=2026-12-05', $nextPageUrl);
     }
 }
