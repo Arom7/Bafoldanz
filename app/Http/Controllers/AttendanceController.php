@@ -38,10 +38,15 @@ class AttendanceController extends Controller
      */
     public function store(StoreAttendanceRequest $request): RedirectResponse
     {
-        $attendance = $this->attendances->register($request->validated());
+        $attendance = $this->attendances->register(
+            $request->safe()->only(['ticket_id', 'date', 'attendance_type_code', 'makeup_attendance_id'])
+        );
 
         return redirect()
-            ->route('attendance.index', ['date' => $attendance->date->toDateString()])
+            ->route('attendance.index', [
+                ...$request->attendanceFilterContext(),
+                'date' => $attendance->date->toDateString(),
+            ])
             ->with('success', 'Asistencia registrada');
     }
 
@@ -50,10 +55,16 @@ class AttendanceController extends Controller
      */
     public function correct(CorrectAttendanceRequest $request, Attendance $attendance): RedirectResponse
     {
-        $corrected = $this->attendances->correct($attendance, $request->validated());
+        $corrected = $this->attendances->correct(
+            $attendance,
+            $request->safe()->only(['attendance_type_code'])
+        );
 
         return redirect()
-            ->route('attendance.index', ['date' => $corrected->date->toDateString()])
+            ->route('attendance.index', [
+                ...$request->attendanceFilterContext(),
+                'date' => $corrected->date->toDateString(),
+            ])
             ->with('success', 'Asistencia corregida');
     }
 }

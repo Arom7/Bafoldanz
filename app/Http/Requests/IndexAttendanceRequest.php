@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesAttendanceFilters;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -10,6 +11,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class IndexAttendanceRequest extends FormRequest
 {
+    use ValidatesAttendanceFilters;
+
     /**
      * Cualquier visitante puede consultar en esta fase (auth en F3).
      */
@@ -25,10 +28,6 @@ class IndexAttendanceRequest extends FormRequest
     {
         return [
             'date' => ['nullable', 'date_format:Y-m-d'],
-            'search' => ['nullable', 'string', 'max:100'],
-            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'group_id' => ['nullable', 'integer', 'exists:groups,id'],
-            'page' => ['nullable', 'integer', 'min:1'],
-        ];
+        ] + $this->attendanceFilterRules();
     }
 }

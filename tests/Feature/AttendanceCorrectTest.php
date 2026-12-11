@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
+use App\Models\Branch;
+use App\Models\Group;
 use App\Models\Payment;
 use App\Models\Ticket;
 use Database\Seeders\AttendanceTypeSeeder;
@@ -254,6 +256,50 @@ class AttendanceCorrectTest extends TestCase
 
         $this->correct($mark, 'R')->assertSessionHasErrors('attendance_type_code');
         $this->correct($mark, 'X')->assertSessionHasErrors('attendance_type_code');
+
+        $this->assertSame('P', $mark->fresh()->attendance_type_code);
+        $this->assertSame(12, $ticket->fresh()->credits_balance);
+    }
+
+    public function test_correct_redirect_keeps_the_attendance_filters(): void
+    {
+        $ticket = Ticket::factory()->create();
+        $mark = $this->mark($ticket, 'P', '2026-12-05');
+
+        $branch = Branch::factory()->create();
+        $group = Group::factory()->for($branch)->create();
+
+        $response = $this->from('/attendance')
+            ->patch("/attendance/{$mark->id}/correct", [
+                'attendance_type_code' => 'S',
+                'branch_id' => $branch->id,
+                'group_id' => $group->id,
+                'search' => 'Ana',
+                'page' => 2,
+            ]);
+
+        $response->assertRedirect(route('attendance.index', [
+            'search' => 'Ana',
+            'branch_id' => $branch->id,
+            'group_id' => $group->id,
+            'page' => 2,
+            'date' => '2026-12-05',
+        ]));
+        $response->assertSessionHasNoErrors();
+    }
+
+    public function test_correct_rejects_unknown_filter_context(): void
+    {
+        $ticket = Ticket::factory()->create();
+        $mark = $this->mark($ticket, 'P', '2026-12-05');
+
+        $this->from('/attendance')
+            ->patch("/attendance/{$mark->id}/correct", [
+                'attendance_type_code' => 'S',
+                'group_id' => 999999,
+            ])
+            ->assertRedirect('/attendance')
+            ->assertSessionHasErrors('group_id');
 
         $this->assertSame('P', $mark->fresh()->attendance_type_code);
         $this->assertSame(12, $ticket->fresh()->credits_balance);

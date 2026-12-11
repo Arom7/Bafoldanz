@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesAttendanceFilters;
 use App\Models\AttendanceType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
  */
 class StoreAttendanceRequest extends FormRequest
 {
+    use ValidatesAttendanceFilters;
+
     /**
      * Cualquier visitante puede registrar en esta fase (auth en F3).
      */
@@ -35,7 +38,7 @@ class StoreAttendanceRequest extends FormRequest
                 'integer',
                 'exists:attendances,id',
             ],
-        ];
+        ] + $this->attendanceFilterRules();
     }
 
     /**

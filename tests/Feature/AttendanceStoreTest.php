@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Exceptions\AttendanceAlreadyMarkedException;
 use App\Exceptions\InsufficientCreditsException;
+use App\Models\Branch;
+use App\Models\Group;
+use App\Models\Student;
 use App\Models\Ticket;
 use App\Services\AttendanceService;
 use Database\Seeders\AttendanceTypeSeeder;
@@ -155,6 +158,52 @@ class AttendanceStoreTest extends TestCase
                 'attendance_type_code' => 'X',
             ])
             ->assertSessionHasErrors('attendance_type_code');
+
+        $this->assertDatabaseCount('attendances', 0);
+        $this->assertSame(13, $ticket->fresh()->credits_balance);
+    }
+
+    public function test_store_redirect_keeps_the_attendance_filters(): void
+    {
+        $branch = Branch::factory()->create();
+        $group = Group::factory()->for($branch)->create();
+        $student = Student::factory()->forGroup($group)->create();
+        $ticket = Ticket::factory()->for($student)->create();
+        $date = '2026-12-05';
+
+        $response = $this->post('/attendance', [
+            'ticket_id' => $ticket->id,
+            'date' => $date,
+            'attendance_type_code' => 'P',
+            'branch_id' => $branch->id,
+            'group_id' => $group->id,
+            'search' => 'Ana',
+            'page' => 2,
+        ]);
+
+        $response->assertRedirect(route('attendance.index', [
+            'search' => 'Ana',
+            'branch_id' => $branch->id,
+            'group_id' => $group->id,
+            'page' => 2,
+            'date' => $date,
+        ]));
+        $response->assertSessionHasNoErrors();
+    }
+
+    public function test_store_rejects_unknown_filter_context(): void
+    {
+        $ticket = Ticket::factory()->create();
+
+        $this->from('/attendance')
+            ->post('/attendance', [
+                'ticket_id' => $ticket->id,
+                'date' => '2026-12-05',
+                'attendance_type_code' => 'P',
+                'branch_id' => 999999,
+            ])
+            ->assertRedirect('/attendance')
+            ->assertSessionHasErrors('branch_id');
 
         $this->assertDatabaseCount('attendances', 0);
         $this->assertSame(13, $ticket->fresh()->credits_balance);

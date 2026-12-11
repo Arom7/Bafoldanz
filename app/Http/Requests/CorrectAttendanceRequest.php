@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesAttendanceFilters;
 use App\Models\AttendanceType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
  */
 class CorrectAttendanceRequest extends FormRequest
 {
+    use ValidatesAttendanceFilters;
+
     /**
      * Cualquier visitante puede corregir en esta fase (auth en F3).
      */
@@ -33,7 +36,7 @@ class CorrectAttendanceRequest extends FormRequest
                 AttendanceType::CODE_HOLIDAY,
                 AttendanceType::CODE_SUSPENDED,
             ])],
-        ];
+        ] + $this->attendanceFilterRules();
     }
 
     /**
