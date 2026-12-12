@@ -327,4 +327,91 @@ class AttendanceIndexTest extends TestCase
         $this->assertStringContainsString('search=Bailar', $nextPageUrl);
         $this->assertStringContainsString('date=2026-12-05', $nextPageUrl);
     }
+
+    public function test_card_offers_a_real_form_to_mark_attendance_with_the_filter_context(): void
+    {
+        $branch = Branch::factory()->centro()->create();
+        $group = Group::factory()->for($branch)->create();
+        $student = Student::factory()->forGroup($group)->create(['name' => 'Ana Quispe']);
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 12]);
+
+        $response = $this->get('/attendance?'.http_build_query([
+            'date' => '2026-12-05',
+            'branch_id' => $branch->id,
+            'group_id' => $group->id,
+            'search' => 'Quispe',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('Asistencia')
+            ->assertSee('action="'.route('attendance.store').'"', false)
+            ->assertSee('name="ticket_id" value="'.$ticket->id.'"', false)
+            ->assertSee('name="date" value="2026-12-05"', false)
+            ->assertSee('name="attendance_type_code" value="P"', false)
+            ->assertSee('name="branch_id" value="'.$branch->id.'"', false)
+            ->assertSee('name="group_id" value="'.$group->id.'"', false)
+            ->assertSee('name="search" value="Quispe"', false);
+    }
+
+    public function test_card_offers_a_correction_form_when_a_mark_exists(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 12]);
+        $mark = Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-05',
+            'attendance_type_code' => 'P',
+        ]);
+
+        $response = $this->get('/attendance?date=2026-12-05');
+
+        $response->assertOk()
+            ->assertSee('Corregir')
+            ->assertSee('data-current-code="P"', false)
+            ->assertSee('action="'.route('attendance.correct', $mark).'"', false)
+            ->assertSee('name="_method" value="PATCH"', false)
+            ->assertSee('data-correct-type', false);
+    }
+
+    public function test_card_offers_correction_for_non_attendance_marks(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 12]);
+
+        Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-05',
+            'attendance_type_code' => 'F',
+        ]);
+
+        $this->get('/attendance?date=2026-12-05')
+            ->assertOk()
+            ->assertSee('Corregir')
+            ->assertSee('data-current-code="F"', false);
+    }
+
+    public function test_makeup_marks_are_not_offered_for_correction(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 12]);
+
+        Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-05',
+            'attendance_type_code' => 'R',
+        ]);
+
+        $this->get('/attendance?date=2026-12-05')
+            ->assertOk()
+            ->assertDontSee('data-correct-attendance', false)
+            ->assertDontSee('data-correct-type', false);
+    }
+
+    public function test_card_without_classes_does_not_offer_the_attendance_form(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        Ticket::factory()->for($student)->create(['credits_balance' => 0]);
+
+        $this->get('/attendance?date=2026-12-05')
+            ->assertOk()
+            ->assertSee('Sin clases')
+            ->assertDontSee('name="ticket_id"', false);
+    }
 }
