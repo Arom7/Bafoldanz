@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
+use App\Models\Branch;
 use App\Models\Group;
+use App\Models\GroupType;
 use App\Models\Student;
 use App\Models\Ticket;
 use Database\Seeders\AttendanceTypeSeeder;
@@ -105,6 +107,132 @@ class TicketIndexTest extends TestCase
         $this->assertCount(10, $tickets->items());
 
         $this->assertCount(2, $this->get('/tickets?page=2')->viewData('tickets')->items());
+    }
+
+    public function test_detail_renders_the_ticket_structure_with_real_student_data(): void
+    {
+        $branch = Branch::factory()->centro()->create();
+        $type = GroupType::factory()->create(['name' => 'Caporales Infantil']);
+        $group = Group::factory()->for($branch)->for($type)->schedule('16:00:00', '17:30:00')->create();
+        $student = Student::factory()->forGroup($group)->create(['name' => 'Ana Quispe']);
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 8]);
+
+        Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-05',
+            'attendance_type_code' => 'P',
+        ]);
+
+        $response = $this->get(route('tickets.show', $ticket));
+
+        $response->assertOk()
+            ->assertSee('Volver a Tickets')
+            ->assertSee('href="'.route('tickets.index').'"', false)
+            ->assertSee('Ticket Digital de Clases')
+            ->assertSee('Ana Quispe')
+            ->assertSee('AQ')
+            ->assertSee('Caporales Infantil')
+            ->assertSee('Centro')
+            ->assertSee('16:00–17:30')
+            ->assertSee('Activo')
+            ->assertSee('Saldo de clases')
+            ->assertSee('1 usada')
+            ->assertSee('8 libres')
+            ->assertSee('Grilla de 9 clases')
+            ->assertSee('Historial de asistencias')
+            ->assertSee('05/12/2026');
+    }
+
+    public function test_detail_available_classes_discount_pending_justifications(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 9]);
+
+        Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-02',
+            'attendance_type_code' => 'J',
+            'makeup_status' => 'pending',
+            'expired_at' => '2026-12-17',
+        ]);
+
+        $response = $this->get(route('tickets.show', $ticket));
+
+        $response->assertOk()
+            ->assertSee('data-available-classes="8"', false)
+            ->assertSee('data-pending-reservations="1"', false);
+    }
+
+    public function test_detail_renders_class_grid_from_consumed_marks_and_balance(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 8]);
+
+        foreach (range(1, 4) as $day) {
+            Attendance::factory()->for($ticket)->create([
+                'date' => sprintf('2026-12-%02d', $day),
+                'attendance_type_code' => 'P',
+            ]);
+        }
+
+        // Las marcas sin consumo no suman clases usadas.
+        Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-05',
+            'attendance_type_code' => 'S',
+        ]);
+
+        $response = $this->get(route('tickets.show', $ticket));
+        $html = $response->getContent();
+
+        $response->assertOk()
+            ->assertSee('data-used-credits="4"', false)
+            ->assertSee('data-total-credits="12"', false)
+            ->assertSee('data-available-classes="8"', false)
+            ->assertSee('4 usadas')
+            ->assertSee('8 libres');
+
+        $this->assertSame(4, substr_count($html, 'data-class-slot="used"'));
+        $this->assertSame(8, substr_count($html, 'data-class-slot="free"'));
+        $this->assertSame(0, substr_count($html, 'data-class-slot="reserved"'));
+    }
+
+    public function test_detail_grid_marks_a_class_reserved_by_a_pending_justification(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 9]);
+
+        Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-02',
+            'attendance_type_code' => 'J',
+            'makeup_status' => 'pending',
+            'expired_at' => '2026-12-17',
+        ]);
+
+        $response = $this->get(route('tickets.show', $ticket));
+        $html = $response->getContent();
+
+        $response->assertOk()
+            ->assertSee('data-used-credits="0"', false)
+            ->assertSee('data-total-credits="9"', false)
+            ->assertSee('data-available-classes="8"', false)
+            ->assertSee('data-pending-reservations="1"', false)
+            ->assertSee('8 libres')
+            ->assertSee('1 reservada')
+            ->assertSee('se consumen con la reposición');
+
+        $this->assertSame(0, substr_count($html, 'data-class-slot="used"'));
+        $this->assertSame(8, substr_count($html, 'data-class-slot="free"'));
+        $this->assertSame(1, substr_count($html, 'data-class-slot="reserved"'));
+    }
+
+    public function test_detail_grid_without_balance_shows_an_empty_state(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 0]);
+
+        $response = $this->get(route('tickets.show', $ticket));
+
+        $response->assertOk()
+            ->assertSee('Sin clases en el ticket.')
+            ->assertDontSee('data-class-slot=', false);
     }
 
     public function test_detail_shows_history_and_pending_justification(): void

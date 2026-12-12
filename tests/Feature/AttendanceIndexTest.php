@@ -353,6 +353,16 @@ class AttendanceIndexTest extends TestCase
             ->assertSee('name="search" value="Quispe"', false);
     }
 
+    public function test_card_links_the_balance_to_the_student_ticket(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 7]);
+
+        $this->get('/attendance?date=2026-12-05')
+            ->assertOk()
+            ->assertSee('href="'.route('tickets.show', $ticket).'"', false);
+    }
+
     public function test_card_offers_a_correction_form_when_a_mark_exists(): void
     {
         $student = Student::factory()->forGroup(Group::factory()->create())->create();
