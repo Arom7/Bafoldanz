@@ -135,7 +135,7 @@
 
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
             @forelse ($students as $student)
-                @include('attendance.partials._student-card', ['student' => $student])
+                @include('attendance.partials._student-card', ['student' => $student, 'filters' => $filters])
             @empty
                 <div class="empty-state col-span-full p-8">
                     <span class="material-symbols-outlined mb-3 text-4xl text-muted/60" aria-hidden="true">event_busy</span>

@@ -39,6 +39,14 @@
             ->map(fn (string $word): string => mb_substr($word, 0, 1))
             ->implode('')
     );
+
+    $date = $filters['date'] ?? now()->toDateString();
+    $filterContext = array_filter([
+        'branch_id' => $filters['branch_id'] ?? null,
+        'group_id' => $filters['group_id'] ?? null,
+        'search' => $filters['search'] ?? null,
+        'page' => $filters['page'] ?? null,
+    ], fn (int|string|null $value): bool => $value !== null && $value !== '');
 @endphp
 
 <article data-state="{{ $state }}"
@@ -96,22 +104,48 @@
     </div>
 
     <div class="shrink-0">
-        @if ($state === 'empty')
-            <span class="inline-flex items-center gap-1 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-[11px] font-bold text-danger">
+        @if ($mark && $mark->attendance_type_code === 'R')
+            <span title="La reposición se gestiona desde su justificación."
+                class="inline-flex shrink-0 items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-[11px] font-bold text-muted">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">sync</span>
+                Reposición
+            </span>
+        @elseif ($mark)
+            <button type="button" data-correct-attendance data-current-code="{{ $mark->attendance_type_code }}"
+                data-student-name="{{ $student->name }}"
+                class="inline-flex shrink-0 items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-[12px] font-semibold text-white transition-colors hover:border-primary/60 hover:text-primary">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                Corregir
+            </button>
+            <form method="POST" action="{{ route('attendance.correct', $mark) }}" data-correct-form hidden>
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="attendance_type_code" data-correct-type value="">
+                @foreach ($filterContext as $name => $value)
+                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                @endforeach
+            </form>
+        @elseif ($state === 'empty')
+            <span
+                class="inline-flex items-center gap-1 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-[11px] font-bold text-danger">
                 <span class="material-symbols-outlined text-[15px]" aria-hidden="true">block</span>
                 Sin clases
             </span>
-        @elseif ($attended)
-            <button type="button" disabled aria-disabled="true"
-                class="inline-flex shrink-0 cursor-not-allowed items-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-[12px] font-semibold text-muted opacity-60">
-                Deshacer
-            </button>
         @else
-            <button type="button" disabled aria-disabled="true"
-                class="inline-flex shrink-0 cursor-not-allowed items-center gap-1 rounded-xl bg-tertiary px-3 py-2 text-[12px] font-bold text-bg opacity-60 group-data-[state=low]:bg-warning">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">done</span>
-                Asistencia
-            </button>
+            <form method="POST" action="{{ route('attendance.store') }}">
+                @csrf
+                <input type="hidden" name="ticket_id" value="{{ $ticket->id }}">
+                <input type="hidden" name="date" value="{{ $date }}">
+                <input type="hidden" name="attendance_type_code" value="P">
+                @foreach ($filterContext as $name => $value)
+                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                @endforeach
+                <button type="submit"
+                    class="inline-flex shrink-0 items-center gap-1 rounded-xl bg-tertiary px-3 py-2 text-[12px] font-bold text-bg transition-opacity hover:opacity-90 group-data-[state=low]:bg-warning">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">done</span>
+                    Asistencia
+                </button>
+            </form>
         @endif
     </div>
 </article>
