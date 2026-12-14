@@ -28,7 +28,7 @@ class IndexStudentRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', Rule::in(['active', 'retired'])],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'group_type_id' => ['nullable', 'integer', 'exists:group_types,id'],
+            'group_id' => ['nullable', 'integer', 'exists:groups,id'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }

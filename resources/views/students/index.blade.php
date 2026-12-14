@@ -14,81 +14,9 @@
         </a>
     </div>
 
-    <form method="GET" action="{{ route('students.index') }}"
-        class="rounded-3xl border border-border bg-surface p-4 md:p-5">
-        <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2 text-sm font-semibold text-white">
-                <span class="material-symbols-outlined icon-sm text-primary" aria-hidden="true">tune</span>
-                <span>Filtros</span>
-            </div>
-            @if (collect($filters)->filter(fn($value) => filled($value))->isNotEmpty())
-                <a href="{{ route('students.index') }}"
-                    class="text-xs font-bold text-muted transition-colors hover:text-white">Limpiar todo</a>
-            @endif
-        </div>
-
-        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-12">
-            <div class="sm:col-span-2 xl:col-span-4">
-                <label for="search" class="sr-only">Buscar bailarín</label>
-                <div class="relative">
-                    <span
-                        class="material-symbols-outlined icon-md pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
-                        aria-hidden="true">search</span>
-                    <input id="search" name="search" type="search" value="{{ $filters['search'] ?? '' }}"
-                        placeholder="Buscar por nombre"
-                        class="field-focus-border h-12 w-full rounded-xl border border-border bg-input pl-11 pr-4 font-body text-base text-text placeholder:text-muted/70">
-                </div>
-            </div>
-
-            <div class="xl:col-span-2">
-                <label for="status"
-                    class="mb-1.5 block font-sans text-[11px] font-bold uppercase tracking-wider text-muted">Estado</label>
-                <div class="relative">
-                    <select id="status" name="status"
-                        class="field-focus-border h-12 w-full appearance-none rounded-xl border border-border bg-input px-4 pr-10 font-body text-sm text-text">
-                        <option value="">Todos</option>
-                        <option value="active" @selected(($filters['status'] ?? '') === 'active')>Activos</option>
-                        <option value="retired" @selected(($filters['status'] ?? '') === 'retired')>Retirados</option>
-                    </select>
-                    <span class="material-symbols-outlined icon-md pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-hidden="true">expand_more</span>
-                </div>
-            </div>
-
-            <div class="xl:col-span-3">
-                <label for="branch_id"
-                    class="mb-1.5 block font-sans text-[11px] font-bold uppercase tracking-wider text-muted">Sucursal</label>
-                <div class="relative">
-                    <select id="branch_id" name="branch_id"
-                        class="field-focus-border h-12 w-full appearance-none rounded-xl border border-border bg-input px-4 pr-10 font-body text-sm text-text">
-                        <option value="">Todas</option>
-                        @foreach ($branches as $branch)
-                            <option value="{{ $branch->id }}" @selected((string) ($filters['branch_id'] ?? '') === (string) $branch->id)>{{ $branch->name }}</option>
-                        @endforeach
-                    </select>
-                    <span class="material-symbols-outlined icon-md pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-hidden="true">expand_more</span>
-                </div>
-            </div>
-
-            <div class="xl:col-span-2">
-                <label for="group_type_id"
-                    class="mb-1.5 block font-sans text-[11px] font-bold uppercase tracking-wider text-muted">Tipo</label>
-                <div class="relative">
-                    <select id="group_type_id" name="group_type_id"
-                        class="field-focus-border h-12 w-full appearance-none rounded-xl border border-border bg-input px-4 pr-10 font-body text-sm text-text">
-                        <option value="">Todos</option>
-                        @foreach ($groupTypes as $groupType)
-                            <option value="{{ $groupType->id }}" @selected((string) ($filters['group_type_id'] ?? '') === (string) $groupType->id)>{{ $groupType->name }}</option>
-                        @endforeach
-                    </select>
-                    <span class="material-symbols-outlined icon-md pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-hidden="true">expand_more</span>
-                </div>
-            </div>
-
-            <div class="flex gap-2 sm:col-span-2 xl:col-span-1 xl:flex-col">
-                <button type="submit" class="btn-primary h-12 min-h-12 w-full px-4 text-sm">Aplicar</button>
-            </div>
-        </div>
-    </form>
+    <x-filters.panel :action="route('students.index')" :branches="$branches" :groups="$groups" :filters="$filters"
+        :total="$students->total()" :show-total="false" id-prefix="students"
+        :status-options="['' => 'Todos', 'active' => 'Activos', 'retired' => 'Retirados']" />
 
     <section class="overflow-hidden rounded-3xl border border-border bg-surface">
         <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-4 md:px-5">
@@ -96,9 +24,15 @@
                 <h2 class="font-sans text-base font-bold text-white">Listado</h2>
                 <p class="text-xs text-muted">Toca una acción para editar o cambiar el estado.</p>
             </div>
-            <span class="shrink-0 rounded-full border border-border bg-surface-alt px-3 py-1 text-xs font-bold text-muted">
-                {{ $students->total() }} {{ $students->total() === 1 ? 'bailarín' : 'bailarines' }}
-            </span>
+            <div class="flex shrink-0 items-center gap-3">
+                <button type="button" data-filter-clear-target="students-filters" hidden
+                    class="text-xs font-bold text-muted transition-colors hover:text-white">
+                    Limpiar filtros
+                </button>
+                <span class="rounded-full border border-border bg-surface-alt px-3 py-1 text-xs font-bold text-muted">
+                    {{ $students->total() }} {{ $students->total() === 1 ? 'bailarín' : 'bailarines' }}
+                </span>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 md:p-5 xl:grid-cols-3">

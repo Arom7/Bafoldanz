@@ -20,13 +20,13 @@ class StudentController extends Controller
     public function index(IndexStudentRequest $request): View
     {
         $filters = $request->validated();
-        $options = $this->students->filterOptions();
+        $options = $this->students->filterOptions($filters['branch_id'] ?? null);
 
         return view('students.index', [
             'students' => $this->students->paginate($filters),
             'filters' => $filters,
             'branches' => $options['branches'],
-            'groupTypes' => $options['group_types'],
+            'groups' => $options['groups'],
         ]);
     }
 

@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Group;
-use App\Models\GroupType;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Ticket;
@@ -37,7 +36,7 @@ class StudentService
     /**
      * Listado paginado con filtros y orden resueltos en backend.
      *
-     * @param  array{search?: string|null, status?: string|null, branch_id?: int|string|null, group_type_id?: int|string|null}  $filters
+     * @param  array{search?: string|null, status?: string|null, branch_id?: int|string|null, group_id?: int|string|null}  $filters
      * @return LengthAwarePaginator<int, Student>
      */
     public function paginate(array $filters): LengthAwarePaginator
@@ -58,9 +57,9 @@ class StudentService
                     $group->where('branch_id', $branchId);
                 });
             })
-            ->when($filters['group_type_id'] ?? null, function (Builder $query, int|string $groupTypeId): void {
-                $query->whereHas('registration.group', function (Builder $group) use ($groupTypeId): void {
-                    $group->where('group_type_id', $groupTypeId);
+            ->when($filters['group_id'] ?? null, function (Builder $query, int|string $groupId): void {
+                $query->whereHas('registration', function (Builder $registration) use ($groupId): void {
+                    $registration->where('group_id', $groupId);
                 });
             })
             ->orderBy('name')
@@ -71,13 +70,25 @@ class StudentService
     /**
      * Catálogos usados por los filtros del listado.
      *
-     * @return array{branches: Collection<int, Branch>, group_types: Collection<int, GroupType>}
+     * Los grupos del listado incluyen activos e inactivos que tengan
+     * inscripciones, para no perder alumnos retirados. Se filtran por sede
+     * cuando el listado ya tiene una seleccionada.
+     *
+     * @return array{branches: Collection<int, Branch>, groups: Collection<int, Group>}
      */
-    public function filterOptions(): array
+    public function filterOptions(int|string|null $branchId = null): array
     {
         return [
             'branches' => Branch::query()->orderBy('name')->get(['id', 'name']),
-            'group_types' => GroupType::query()->orderBy('name')->get(['id', 'name']),
+            'groups' => Group::query()
+                ->when($branchId, function (Builder $query, int|string $branchId): void {
+                    $query->where('branch_id', $branchId);
+                })
+                ->whereHas('registrations')
+                ->with(['branch:id,name', 'groupType:id,name'])
+                ->orderBy('branch_id')
+                ->orderBy('hour_start')
+                ->get(['id', 'branch_id', 'group_type_id', 'hour_start', 'hour_end']),
         ];
     }
 

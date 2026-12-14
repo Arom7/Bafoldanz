@@ -10,11 +10,14 @@
     'searchLabel' => 'Buscar bailarín por nombre',
     'searchPlaceholder' => 'Buscar bailarín por nombre...',
     'showTotal' => true,
+    'statusLabel' => 'Estado',
+    'statusOptions' => [],
 ])
 
 @php
     $selectedBranch = (string) ($filters['branch_id'] ?? '');
     $selectedGroup = (string) ($filters['group_id'] ?? '');
+    $selectedStatus = (string) ($filters['status'] ?? '');
     $search = $filters['search'] ?? '';
 @endphp
 
@@ -40,6 +43,24 @@
             </button>
         @endforeach
     </div>
+
+    @if (! empty($statusOptions))
+        <div class="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar por estado">
+            <span class="mr-1 flex shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <span class="material-symbols-outlined icon-sm text-primary" aria-hidden="true">how_to_reg</span>
+                {{ $statusLabel }}:
+            </span>
+
+            @foreach ($statusOptions as $value => $label)
+                <button type="button" data-filter-pill="status" data-filter-value="{{ $value }}"
+                    aria-pressed="{{ $selectedStatus === (string) $value ? 'true' : 'false' }}"
+                    class="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-surface aria-pressed:border-primary/60 aria-pressed:bg-primary aria-pressed:text-white aria-pressed:shadow-lg aria-pressed:shadow-primary/30">
+                    <span class="hidden h-1.5 w-1.5 rounded-full bg-white group-aria-pressed:block" aria-hidden="true"></span>
+                    {{ $label }}
+                </button>
+            @endforeach
+        </div>
+    @endif
 
     <section class="relative overflow-hidden rounded-2xl border border-violet/25 bg-surface p-4">
         <div class="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-tertiary/10" aria-hidden="true"></div>
@@ -91,6 +112,9 @@
         class="flex flex-col gap-2 sm:flex-row">
         <input type="hidden" name="branch_id" value="{{ $selectedBranch }}" data-filter-input="branch">
         <input type="hidden" name="group_id" value="{{ $selectedGroup }}" data-filter-input="group">
+        @if (! empty($statusOptions))
+            <input type="hidden" name="status" value="{{ $selectedStatus }}" data-filter-input="status">
+        @endif
 
         <div class="relative flex-1">
             <label for="{{ $idPrefix }}-search" class="sr-only">{{ $searchLabel }}</label>

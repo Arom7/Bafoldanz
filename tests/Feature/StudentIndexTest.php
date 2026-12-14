@@ -69,10 +69,94 @@ class StudentIndexTest extends TestCase
             ->assertSee('Ana Centro')
             ->assertDontSee('Beto Norte');
 
+        // Las URLs antiguas con `group_type_id` se ignoran sin filtro invisible.
         $this->get('/students?group_type_id='.$juvenil->id)
             ->assertOk()
-            ->assertSee('Beto Norte')
-            ->assertDontSee('Ana Centro');
+            ->assertSee('Ana Centro')
+            ->assertSee('Beto Norte');
+    }
+
+    public function test_index_renders_the_shared_filters_panel(): void
+    {
+        $centro = Branch::factory()->centro()->create();
+        $infantil = GroupType::factory()->create(['name' => 'Infantil']);
+        $group = Group::factory()->for($centro)->for($infantil, 'groupType')->create();
+
+        Student::factory()->forGroup($group)->create(['name' => 'Ana Centro']);
+
+        $response = $this->get('/students?branch_id='.$centro->id.'&group_id='.$group->id.'&status=active&search=Ana');
+
+        $response->assertOk()
+            ->assertSee('data-filter-form', false)
+            ->assertSee('data-filter-clear-target="students-filters"', false)
+            ->assertSee('name="group_id" value="'.$group->id.'"', false)
+            ->assertSee('name="status" value="active"', false)
+            ->assertSee('type="search" value="Ana"', false)
+            ->assertDontSee('name="group_type_id"', false)
+            ->assertDontSee('Tipo', false);
+
+        $html = $response->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/data-filter-pill="branch"\s+data-filter-value="'.$centro->id.'"\s+aria-pressed="true"/',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/data-filter-pill="status"\s+data-filter-value="active"\s+aria-pressed="true"/',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/data-group-filter="'.$group->id.'"\s+data-group-branch="'.$centro->id.'"\s+aria-pressed="true"/',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/data-group-filter=""\s+aria-pressed="false"/',
+            $html
+        );
+    }
+
+    public function test_filters_by_group(): void
+    {
+        $centro = Branch::factory()->centro()->create();
+        $infantil = GroupType::factory()->create(['name' => 'Infantil']);
+
+        $group = Group::factory()->for($centro)->for($infantil, 'groupType')->create();
+        $otherGroup = Group::factory()->for($centro)->for($infantil, 'groupType')->schedule('18:00', '19:00')->create();
+
+        Student::factory()->forGroup($group)->create(['name' => 'Ana Grupo']);
+        Student::factory()->forGroup($otherGroup)->create(['name' => 'Beto Otro Grupo']);
+
+        $this->get('/students?group_id='.$group->id)
+            ->assertOk()
+            ->assertSee('Ana Grupo')
+            ->assertDontSee('Beto Otro Grupo');
+    }
+
+    public function test_group_catalog_filters_by_branch_and_keeps_groups_with_registrations(): void
+    {
+        $centro = Branch::factory()->centro()->create();
+        $norte = Branch::factory()->norte()->create();
+        $infantil = GroupType::factory()->create(['name' => 'Infantil']);
+
+        $centroGroup = Group::factory()->for($centro)->for($infantil, 'groupType')->create();
+        $norteGroup = Group::factory()->for($norte)->for($infantil, 'groupType')->create();
+        $retiredGroup = Group::factory()->inactive()->for($centro)->for($infantil, 'groupType')->schedule('18:00', '19:00')->create();
+        $emptyGroup = Group::factory()->for($centro)->for($infantil, 'groupType')->schedule('19:00', '20:00')->create();
+
+        Student::factory()->forGroup($centroGroup)->create();
+        Student::factory()->forGroup($norteGroup)->create();
+        Student::factory()->retired()->forGroup($retiredGroup)->create();
+
+        $groups = $this->get('/students?branch_id='.$centro->id)
+            ->assertOk()
+            ->viewData('groups');
+
+        $this->assertEqualsCanonicalizing(
+            [$centroGroup->id, $retiredGroup->id],
+            $groups->pluck('id')->all()
+        );
+        $this->assertNotContains($norteGroup->id, $groups->pluck('id'));
+        $this->assertNotContains($emptyGroup->id, $groups->pluck('id'));
     }
 
     public function test_pagination_links_keep_the_filters(): void
