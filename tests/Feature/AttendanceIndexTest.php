@@ -226,6 +226,58 @@ class AttendanceIndexTest extends TestCase
         $this->assertNotContains($norteGroup->id, $groups->pluck('id')->all());
     }
 
+    public function test_filters_panel_marks_the_selected_branch_and_group(): void
+    {
+        $branch = Branch::factory()->centro()->create();
+        $group = Group::factory()->for($branch)->create();
+
+        $response = $this->get('/attendance?'.http_build_query([
+            'branch_id' => $branch->id,
+            'group_id' => $group->id,
+            'search' => 'Ana',
+            'date' => '2026-12-05',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('data-filter-form', false)
+            ->assertSee('data-filter-clear-target="attendance-filters"', false)
+            ->assertSee('data-filter-auto-submit', false)
+            ->assertSee('data-filter-reset="keep"', false)
+            ->assertSee('name="branch_id" value="'.$branch->id.'"', false)
+            ->assertSee('name="group_id" value="'.$group->id.'"', false)
+            ->assertSee('type="search" value="Ana"', false)
+            ->assertSee('type="date" value="2026-12-05"', false);
+
+        $html = $response->getContent();
+        $branchId = preg_quote((string) $branch->id, '/');
+        $groupId = preg_quote((string) $group->id, '/');
+
+        $this->assertMatchesRegularExpression(
+            '/data-filter-pill="branch"\s+data-filter-value="'.$branchId.'"\s+aria-pressed="true"/',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/data-group-filter="'.$groupId.'"\s+data-group-branch="'.$branchId.'"\s+aria-pressed="true"/',
+            $html
+        );
+        $this->assertMatchesRegularExpression('/data-filter-pill="branch"\s+data-filter-value=""\s+aria-pressed="false"/', $html);
+        $this->assertMatchesRegularExpression('/data-group-filter=""\s+aria-pressed="false"/', $html);
+    }
+
+    public function test_filters_panel_marks_all_options_when_no_filter_is_active(): void
+    {
+        Branch::factory()->centro()->create();
+
+        $response = $this->get('/attendance');
+
+        $response->assertOk();
+
+        $html = $response->getContent();
+
+        $this->assertMatchesRegularExpression('/data-filter-pill="branch"\s+data-filter-value=""\s+aria-pressed="true"/', $html);
+        $this->assertMatchesRegularExpression('/data-group-filter=""\s+aria-pressed="true"/', $html);
+    }
+
     public function test_roster_filters_by_branch(): void
     {
         $centro = Branch::factory()->centro()->create();
