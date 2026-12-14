@@ -101,7 +101,7 @@ Flujo según entorno:
 
 - El contenedor `scheduler` usa la misma imagen y código que `app`, sin puertos publicados y con `restart: unless-stopped`.
 - Comando: `php artisan schedule:work`. El schedule del proyecto define las tareas diarias a las **21:00 de `America/La_Paz`**.
-- Tareas: cierre de reposiciones vencidas (genera `F` de seguimiento) y baja automática por 15 días sin una marca ni una renovación; el cierre de vencimientos se ejecuta antes de las bajas. Ambas deben ser idempotentes para tolerar reintentos o un reinicio.
+- Tareas: cierre de reposiciones vencidas (`attendance:close-expired`, genera `F` de seguimiento) y baja automática por 15 días sin una marca ni una renovación (`students:retire-inactive`); el cierre de vencimientos se ejecuta antes de las bajas. Ambas deben ser idempotentes para tolerar reintentos o un reinicio.
 - No requiere base de datos propia ni colas; usa la misma conexión MySQL que `app`.
 - En local se puede ejecutar manualmente el comando de scheduler cuando se prueben esas reglas; `make test` no depende de él.
 

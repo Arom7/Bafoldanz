@@ -9,6 +9,8 @@ Guía de lectura para cualquier sesión futura. Orden recomendado:
 5. **`04-plan-migracion.md`** — decisiones acordadas, definición de MVP, fases con checklists y criterios de aceptación.
 6. **`05-despliegue.md`** — dockerización: entornos local y de producción, imagen con uid/gid 1000, scheduler de vencimientos/bajas, BD de tests, backups, Makefile y procedimiento de despliegue.
 7. **`06-diseno-ui.md`** — sistema visual vigente **«Ritmo Andino Glow»**: tokens de color, tipografía, espaciado, componentes, estructura, copys, accesibilidad e implementación. Fuente única de verdad visual.
+8. **`07-separacion-tickets-asistencias.md`** — plan operativo de separación de Tickets y Asistencias por vertical slices, con tablero y bitácora.
+9. **`08-refactor-filtros-reutilizables.md`** — plan de filtros reutilizables para Asistencia y Estudiantes por vertical slices; RF-00 a RF-04 completados, RF-05 en revisión final.
 
 Resumen rápido:
 

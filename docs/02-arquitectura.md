@@ -42,8 +42,15 @@ Contrato de query params para listados (v1):
 - `search` (string, búsqueda por nombre)
 - `status` (`active|retired`)
 - `branch_id` (int)
-- `group_type_id` (int)
+- `group_id` (int)
 - `page` (int, del paginador)
+
+Componente compartido de filtros:
+
+- `resources/views/components/filters/panel.blade.php` (`<x-filters.panel>`).
+- `resources/js/ui/filters.js` (`initFilters()`), inicializado una vez en `app.js`.
+- Asistencia y estudiantes comparten pills de sede/estado, tarjetas de grupo/horario y búsqueda; los campos propios entran por slot.
+- Todos los cambios de filtro envían un `GET` y el estado se recalcula en backend.
 
 Reglas v1:
 
@@ -141,13 +148,13 @@ GET    /login                             # sesión web (sin registro público)
 POST   /login
 POST   /logout
 GET    /                                  → dashboard (stats + alertas; durante F2a redirige a /students)
-GET    /students                          # listado (filtro activos/retirados)
+GET    /students                          # listado (sede, grupo, estado, búsqueda)
 GET    /students/create                   # formulario de alta
 POST   /students                          # crear
 GET    /students/{id}/edit                # formulario de edición
 PUT    /students/{id}                     # actualizar (nombre, grupo, sucursal, fee, día, promo)
 PATCH  /students/{id}/toggle              # retirar / reactivar (reactivar exige pago y suma 13 clases)
-GET    /attendance                        # asistencia del día + filtro de grupo + saldo del ticket
+GET    /attendance                        # asistencia del día + filtros de sede/grupo/fecha + saldo del ticket
 POST   /attendance                        # registrar una marca de clase (una session por ticket+día)
 PATCH  /attendance/{id}/correct           # corregir una marca y recalcular el saldo (sin historial en v1)
 GET    /tickets                           # listado de tickets con saldo y estado

@@ -73,7 +73,7 @@ Microdecisiones v1:
 - Punto de entrada operativo durante F2a: `/` redirige temporalmente a `/students`.
 
 **F2a.1 — Listado server-side** ✅
-- [x] `GET /students` con filtros backend: `search`, `status`, `branch_id`, `group_type_id`.
+- [x] `GET /students` con filtros backend: `search`, `status`, `branch_id`, `group_id`.
 - [x] Paginación backend fija en 10 y orden `name ASC`.
 - [x] Vista de listado simple (sin pulido visual final).
 - *Aceptación*: los filtros y la paginación se resuelven en backend y la URL conserva los filtros.

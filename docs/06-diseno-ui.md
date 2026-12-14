@@ -296,7 +296,7 @@ Referencia: «Bafoldanz - Registro de Nuevo Alumno».
 Patrón extrapolado del mockup (no hay pantalla específica):
 
 1. Título «Bailarines» + CTA «Agregar bailarín».
-2. Tarjeta de filtros: búsqueda, estado (activos/retirados), sucursal y tipo de grupo; botón «Filtrar» y «Limpiar».
+2. Componente compartido de filtros (`x-filters.panel`): pills de sede, tarjetas de grupo/horario, pills de estado (Todos/Activos/Retirados), búsqueda y botón «Limpiar filtros» en la cabecera del listado.
 3. Contador de resultados y orden `name ASC`.
 4. Filas: avatar, nombre, grupo · sucursal, mensualidad, pill Activo/Retirado, acciones «Editar» y «Retirar».
 5. Paginación server-side fija de 10, conservando filtros.
@@ -306,20 +306,20 @@ Patrón extrapolado del mockup (no hay pantalla específica):
 
 Patrón extrapolado (el mockup no la incluye):
 
-1. Título «Asistencia» + fecha (por defecto hoy en La Paz) + filtro de grupo.
+1. Título «Asistencia» + fecha (por defecto hoy en La Paz) + filtros compartidos de sede y grupo/horario con la fecha en el slot.
 2. Resumen del día: presentes, faltas, justificadas, reposiciones pendientes y alumnos sin clases disponibles.
 3. Filas de bailarines con su **saldo del ticket** y estado: «Disponible», «1 clase reservada por J» o «Sin clases · renovar». El saldo incluye la clase reservada; la interfaz debe mostrar las clases libres (`credits_balance - 1` con `J` pendiente) y señalar que la reservada se consume con `R`.
 4. Seis botones de marca `P F J R H S`; el seleccionado se rellena con su color semántico (P cian, F danger, J ámbar, R violeta, H neutro, S muted). Con saldo 0 se deshabilitan `P`, `F`, `R`, `H` y `J`; `S` permanece disponible porque no consume. Con una `J` pendiente, `P`, `F` y `H` solo se habilitan si queda al menos una clase libre (`credits_balance >= 2`), `J` se deshabilita y `R` se habilita para consumir la clase reservada (muestra su fecha límite).
 5. Al elegir `J` se muestra el vencimiento (`expired_at`) y la reserva de una clase. Al elegir `R` se selecciona la `J` que se repone y se advierte si el corte de las 21:00 ya pasó.
-6. CTA «Guardar asistencia»; toast «Asistencia registrada». Si la marca existía, se ofrece «Corregir» con confirmación y se conserva el historial.
+6. CTA «Guardar asistencia»; toast «Asistencia registrada». Si la marca existía, se ofrece «Corregir» con confirmación; la corrección actualiza la marca vigente sin historial en v1.
 7. Estado vacío si no hay bailarines en el grupo o si todos están sin saldo.
 
 ### 5.4.1 Detalle del ticket
 
 1. Encabezado con nombre del bailarín, grupo y saldo actual.
 2. Estado de la renovación y aviso si está cerca de la baja automática (15 días sin una marca ni una renovación).
-3. Historial cronológico: fecha, marca, si fue corrección, y para `J` el estado de la reserva y su vencimiento.
-4. Sección de correcciones con valor anterior, valor nuevo y fecha, sin mostrar quién la realizó.
+3. Historial cronológico: fecha, marca y, para `J`, el estado de la reserva y su vencimiento.
+4. La marca vigente refleja la última corrección; en v1 no se muestra historial de correcciones.
 5. Acción «Registrar renovación» que lleva al cobro; no modifica créditos directamente.
 
 ### 5.5 Pagos
@@ -353,7 +353,7 @@ Patrón extrapolado:
 | Marca (pública futura) | `BAFOLDANZ` · `Ballet Folklórico` |
 | Dashboard | `Panel de Dirección` · `Resumen de BAFOLDANZ · Centro y Norte` |
 | Alta | `Agregar bailarín` · `Guardar bailarín` · `Cancelar` (mockup público: `Registrar Alumno` · `Guardar e Inscribir Alumno` · `Cancelar / Descartar`) |
-| Listado | `Bailarines` · `Agregar bailarín` · `Buscar` · `Filtros` · `Limpiar` |
+| Listado | `Bailarines` · `Agregar bailarín` · `Buscar` · `Limpiar filtros` |
 | Formulario | `Sucursal` · `Grupo` · `Mensualidad (Bs.)` · `Día de cobro mensual` · `¿Aplica tarifa con promoción?` · `Monto (Bs.)` |
 | Pagos | `Registrar mensualidad completa` · `Medio de pago` · `Mes que se paga` · `Anular pago` |
 | Finanzas | `Registrar salida` · `Concepto` · `Monto (Bs.)` · `Directora` · `Reserva para caja chica (Bs.)` · `Cierre del mes` |
