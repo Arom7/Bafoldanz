@@ -19,6 +19,11 @@
     $selectedGroup = (string) ($filters['group_id'] ?? '');
     $selectedStatus = (string) ($filters['status'] ?? '');
     $search = $filters['search'] ?? '';
+
+    $pillBase = 'group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+    $pillClass = $pillBase.' aria-pressed:border-primary/60 aria-pressed:bg-primary aria-pressed:text-white aria-pressed:shadow-lg aria-pressed:shadow-primary/30';
+    $statusPillClass = $pillBase.' aria-pressed:border-tertiary/60 aria-pressed:bg-tertiary aria-pressed:text-bg aria-pressed:shadow-lg aria-pressed:shadow-tertiary/30';
+    $groupClass = 'group shrink-0 rounded-xl border border-border bg-surface-alt/60 p-2.5 text-left transition-colors hover:bg-surface-alt aria-pressed:border-primary/60 aria-pressed:bg-primary/15 aria-pressed:shadow-md aria-pressed:shadow-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 @endphp
 
 <div {{ $attributes->class('flex flex-col gap-6') }} data-filter-root>
@@ -29,7 +34,7 @@
         </span>
 
         <button type="button" data-filter-pill="branch" data-filter-value="" aria-pressed="{{ $selectedBranch === '' ? 'true' : 'false' }}"
-            class="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-surface aria-pressed:border-primary/60 aria-pressed:bg-primary aria-pressed:text-white aria-pressed:shadow-lg aria-pressed:shadow-primary/30">
+            class="{{ $pillClass }}">
             <span class="hidden h-1.5 w-1.5 rounded-full bg-white group-aria-pressed:block" aria-hidden="true"></span>
             Todas
         </button>
@@ -37,7 +42,7 @@
         @foreach ($branches as $branch)
             <button type="button" data-filter-pill="branch" data-filter-value="{{ $branch->id }}"
                 aria-pressed="{{ $selectedBranch === (string) $branch->id ? 'true' : 'false' }}"
-                class="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-surface aria-pressed:border-primary/60 aria-pressed:bg-primary aria-pressed:text-white aria-pressed:shadow-lg aria-pressed:shadow-primary/30">
+                class="{{ $pillClass }}">
                 <span class="hidden h-1.5 w-1.5 rounded-full bg-white group-aria-pressed:block" aria-hidden="true"></span>
                 {{ $branch->name }}
             </button>
@@ -54,8 +59,8 @@
             @foreach ($statusOptions as $value => $label)
                 <button type="button" data-filter-pill="status" data-filter-value="{{ $value }}"
                     aria-pressed="{{ $selectedStatus === (string) $value ? 'true' : 'false' }}"
-                    class="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-surface aria-pressed:border-primary/60 aria-pressed:bg-primary aria-pressed:text-white aria-pressed:shadow-lg aria-pressed:shadow-primary/30">
-                    <span class="hidden h-1.5 w-1.5 rounded-full bg-white group-aria-pressed:block" aria-hidden="true"></span>
+                    class="{{ $statusPillClass }}">
+                    <span class="hidden h-1.5 w-1.5 rounded-full bg-bg group-aria-pressed:block" aria-hidden="true"></span>
                     {{ $label }}
                 </button>
             @endforeach
@@ -81,7 +86,7 @@
 
         <div class="relative mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filtrar por grupo y horario">
             <button type="button" data-group-filter="" aria-pressed="{{ $selectedGroup === '' ? 'true' : 'false' }}"
-                class="group min-w-[110px] shrink-0 rounded-xl border border-border bg-surface-alt/60 p-2.5 text-left transition-colors hover:bg-surface-alt aria-pressed:border-primary/60 aria-pressed:bg-primary/15 aria-pressed:shadow-md aria-pressed:shadow-primary/10">
+                class="{{ $groupClass }} min-w-[110px]">
                 <span class="block truncate font-sans text-[13px] font-bold text-white">Todos</span>
                 <span class="mt-1 flex items-center gap-1 text-[11px] text-muted group-aria-pressed:font-semibold group-aria-pressed:text-primary">
                     <span class="material-symbols-outlined text-[13px]" aria-hidden="true">groups</span>
@@ -92,7 +97,7 @@
             @forelse ($groups as $group)
                 <button type="button" data-group-filter="{{ $group->id }}" data-group-branch="{{ $group->branch_id }}"
                     aria-pressed="{{ $selectedGroup === (string) $group->id ? 'true' : 'false' }}"
-                    class="group min-w-[140px] shrink-0 rounded-xl border border-border bg-surface-alt/60 p-2.5 text-left transition-colors hover:bg-surface-alt aria-pressed:border-primary/60 aria-pressed:bg-primary/15 aria-pressed:shadow-md aria-pressed:shadow-primary/10">
+                    class="{{ $groupClass }} min-w-[140px]">
                     <span class="flex items-center justify-between gap-2">
                         <span class="truncate font-sans text-[13px] font-bold text-white">{{ $group->groupType?->name }}</span>
                         <span class="hidden h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary group-aria-pressed:block" aria-hidden="true"></span>

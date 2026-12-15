@@ -243,10 +243,13 @@ class AttendanceIndexTest extends TestCase
             ->assertSee('data-filter-clear-target="attendance-filters"', false)
             ->assertSee('data-filter-auto-submit', false)
             ->assertSee('data-filter-reset="keep"', false)
+            ->assertSee('id="attendance-search"', false)
+            ->assertSee('id="attendance-date"', false)
             ->assertSee('name="branch_id" value="'.$branch->id.'"', false)
             ->assertSee('name="group_id" value="'.$group->id.'"', false)
             ->assertSee('type="search" value="Ana"', false)
-            ->assertSee('type="date" value="2026-12-05"', false);
+            ->assertSee('type="date" value="2026-12-05"', false)
+            ->assertDontSee('data-filter-pill="status"', false);
 
         $html = $response->getContent();
         $branchId = preg_quote((string) $branch->id, '/');

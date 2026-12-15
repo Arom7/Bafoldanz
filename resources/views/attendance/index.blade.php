@@ -26,8 +26,8 @@
         id-prefix="attendance" search-placeholder="Buscar bailarín por nombre..."
         group-empty-message="No hay grupos activos para la sede seleccionada.">
         <div class="mx-auto w-full max-w-56 sm:mx-0">
-            <label for="date" class="sr-only">Fecha del pase de lista</label>
-            <input id="date" name="date" type="date" value="{{ $selectedDate }}" data-filter-input="date"
+            <label for="attendance-date" class="sr-only">Fecha del pase de lista</label>
+            <input id="attendance-date" name="date" type="date" value="{{ $selectedDate }}" data-filter-input="date"
                 data-filter-auto-submit data-filter-reset="keep"
                 class="field-focus-border h-12 w-full rounded-xl border border-border bg-input px-4
                text-center font-body text-sm text-text scheme-dark
@@ -45,7 +45,7 @@
             </div>
             <div class="flex shrink-0 items-center gap-3">
                 <button type="button" data-filter-clear-target="attendance-filters" hidden
-                    class="text-xs font-bold text-muted transition-colors hover:text-white">
+                    class="rounded text-xs font-bold text-muted transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
                     Limpiar filtros
                 </button>
                 <span class="rounded-full border border-border bg-surface-alt px-3 py-1 text-xs font-bold text-muted">

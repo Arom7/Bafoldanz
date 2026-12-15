@@ -106,6 +106,10 @@ class StudentIndexTest extends TestCase
             $html
         );
         $this->assertMatchesRegularExpression(
+            '/data-filter-pill="status"\s+data-filter-value=""\s+aria-pressed="false"/',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
             '/data-group-filter="'.$group->id.'"\s+data-group-branch="'.$centro->id.'"\s+aria-pressed="true"/',
             $html
         );

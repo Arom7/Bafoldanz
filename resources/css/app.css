@@ -33,7 +33,6 @@
 
 .icon-sm { font-size: 18px; }
 .icon-md { font-size: 20px; }
-.icon-lg { font-size: 22px; }
 
 /* Tabs inferiores / superior según mockup */
 .tabs-fixed {
@@ -245,6 +244,12 @@
     transform: translateY(-1px);
 }
 
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
 .btn-primary:active {
     transform: scale(0.98);
 }
@@ -443,6 +448,25 @@
 
 .pill-ok { border-radius: 9999px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--color-tertiary); background: rgba(34, 211, 238, 0.10); border: 1px solid rgba(34, 211, 238, 0.30); }
 .pill-danger { border-radius: 9999px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--color-danger); background: rgba(255, 180, 171, 0.10); border: 1px solid rgba(255, 180, 171, 0.30); }
+
+@layer components {
+    .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 9999px;
+        border: 1px solid var(--color-border);
+        background: rgb(255 255 255 / 0.04);
+        padding: 2px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--color-muted);
+    }
+
+    .chip .material-symbols-outlined {
+        font-size: 14px;
+    }
+}
 
 .empty-state {
     padding: 20px;
