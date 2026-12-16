@@ -22,6 +22,5 @@ Route::get('/attendance', [AttendanceController::class, 'index'])->name('attenda
 Route::post('/attendance', [AttendanceController::class, 'store'])->name('attendance.store');
 Route::patch('/attendance/{attendance}/correct', [AttendanceController::class, 'correct'])->name('attendance.correct');
 
-// Rutas para tickets
-Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
+// Detalle de ticket: se abre desde el pase de lista (no hay listado propio)
 Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');

@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\Ticket;
 use Database\Seeders\AttendanceTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -415,7 +416,175 @@ class AttendanceIndexTest extends TestCase
 
         $this->get('/attendance?date=2026-12-05')
             ->assertOk()
-            ->assertSee('href="'.route('tickets.show', $ticket).'"', false);
+            ->assertSee('href="'.e(route('tickets.show', [$ticket, 'date' => '2026-12-05'])).'"', false);
+    }
+
+    public function test_each_card_links_to_its_own_ticket(): void
+    {
+        $group = Group::factory()->create();
+        $tickets = collect(['Ana', 'Beto', 'Carla'])->map(function (string $name) use ($group): Ticket {
+            $student = Student::factory()->forGroup($group)->create(['name' => $name]);
+
+            return Ticket::factory()->for($student)->create(['credits_balance' => 5]);
+        });
+
+        $paths = array_map(
+            fn (string $href): string => parse_url($href, PHP_URL_PATH),
+            $this->ticketLinks($this->get('/attendance?date=2026-12-05')->assertOk()->getContent())
+        );
+
+        $this->assertCount(3, $paths);
+        $this->assertCount(3, array_unique($paths));
+
+        foreach ($tickets as $ticket) {
+            $this->assertContains('/tickets/'.$ticket->id, $paths);
+        }
+    }
+
+    public function test_ticket_chip_carries_the_attendance_context(): void
+    {
+        $branch = Branch::factory()->centro()->create();
+        $group = Group::factory()->for($branch)->create();
+        $student = Student::factory()->forGroup($group)->create(['name' => 'Ana Quispe']);
+        Ticket::factory()->for($student)->create(['credits_balance' => 5]);
+
+        $context = [
+            'branch_id' => $branch->id,
+            'group_id' => $group->id,
+            'search' => 'Ana',
+            'date' => '2026-12-05',
+        ];
+
+        $links = $this->ticketLinks($this->get('/attendance?'.http_build_query($context))->assertOk()->getContent());
+
+        $this->assertCount(1, $links);
+
+        parse_str((string) parse_url($links[0], PHP_URL_QUERY), $query);
+
+        $this->assertEquals($context, $query);
+    }
+
+    public function test_ticket_chip_and_back_link_round_trip_keeps_the_roster_context(): void
+    {
+        $branch = Branch::factory()->centro()->create();
+        $group = Group::factory()->for($branch)->create();
+
+        foreach (range(1, 16) as $i) {
+            $student = Student::factory()->forGroup($group)->create(['name' => sprintf('Bailarín %02d', $i)]);
+            Ticket::factory()->for($student)->create(['credits_balance' => 5]);
+        }
+
+        $context = [
+            'branch_id' => $branch->id,
+            'group_id' => $group->id,
+            'search' => 'Bailarín',
+            'page' => 2,
+            'date' => '2026-12-05',
+        ];
+
+        $links = $this->ticketLinks($this->get('/attendance?'.http_build_query($context))->assertOk()->getContent());
+
+        $this->assertCount(1, $links);
+
+        $back = $this->get($links[0])->assertOk()->viewData('returnContext');
+
+        $this->assertEquals($context, $back);
+
+        $response = $this->get(route('attendance.index', $back))->assertOk();
+
+        $this->assertSame(2, $response->viewData('students')->currentPage());
+        $this->assertCount(1, $this->ticketLinks($response->getContent()));
+    }
+
+    public function test_every_visited_ticket_can_be_opened_after_going_back(): void
+    {
+        $group = Group::factory()->create();
+
+        foreach (['Ana', 'Beto'] as $name) {
+            $student = Student::factory()->forGroup($group)->create(['name' => $name]);
+            Ticket::factory()->for($student)->create(['credits_balance' => 5]);
+        }
+
+        $first = $this->ticketLinks($this->get('/attendance?date=2026-12-05')->getContent());
+
+        $this->assertCount(2, $first);
+
+        foreach ($first as $link) {
+            $detail = $this->get($link)->assertOk();
+
+            $this->get(route('attendance.index', $detail->viewData('returnContext')))->assertOk();
+        }
+    }
+
+    public function test_ticket_links_do_not_add_queries_per_student(): void
+    {
+        $group = Group::factory()->create();
+
+        $queries = function () {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->get('/attendance?date=2026-12-05')->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+
+        foreach (range(1, 2) as $i) {
+            Ticket::factory()->for(Student::factory()->forGroup($group)->create())->create();
+        }
+
+        $few = $queries();
+
+        foreach (range(1, 10) as $i) {
+            Ticket::factory()->for(Student::factory()->forGroup($group)->create())->create();
+        }
+
+        $this->assertSame($few, $queries());
+    }
+
+    public function test_reloading_the_roster_is_stable(): void
+    {
+        $student = Student::factory()->forGroup(Group::factory()->create())->create();
+        Ticket::factory()->for($student)->create(['credits_balance' => 5]);
+
+        foreach (range(1, 3) as $i) {
+            $this->get('/attendance?date=2026-12-05')->assertOk();
+        }
+
+        $this->get('/attendance?date=2026-12-05&page=99')
+            ->assertOk()
+            ->assertSee('Sin bailarines');
+    }
+
+    public function test_students_without_ticket_are_not_listed_and_do_not_break_the_page(): void
+    {
+        Student::factory()->forGroup(Group::factory()->create())->create(['name' => 'Sin Ticket']);
+
+        $this->get('/attendance?date=2026-12-05')
+            ->assertOk()
+            ->assertDontSee('Sin Ticket');
+    }
+
+    public function test_flash_modal_is_shown_once_after_registering_a_mark(): void
+    {
+        $group = Group::factory()->create();
+        $student = Student::factory()->forGroup($group)->create();
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 5]);
+
+        $this->followingRedirects()
+            ->post(route('attendance.store'), [
+                'ticket_id' => $ticket->id,
+                'date' => '2026-12-05',
+                'attendance_type_code' => 'P',
+                'group_id' => $group->id,
+            ])
+            ->assertOk()
+            ->assertSee('Asistencia registrada');
+
+        $reload = $this->get('/attendance?date=2026-12-05&group_id='.$group->id)->assertOk();
+
+        $reload->assertSee('data-flash-modal=""', false)
+            ->assertDontSee('Asistencia registrada');
+        $this->assertCount(1, $this->ticketLinks($reload->getContent()));
     }
 
     public function test_card_offers_a_correction_form_when_a_mark_exists(): void
@@ -478,5 +647,17 @@ class AttendanceIndexTest extends TestCase
             ->assertOk()
             ->assertSee('Sin clases')
             ->assertDontSee('name="ticket_id"', false);
+    }
+
+    /**
+     * Enlaces al detalle de ticket presentes en el HTML del pase de lista.
+     *
+     * @return array<int, string>
+     */
+    private function ticketLinks(string $html): array
+    {
+        preg_match_all('/href="([^"]*\/tickets\/\d+[^"]*)"/', $html, $matches);
+
+        return array_map(html_entity_decode(...), $matches[1]);
     }
 }

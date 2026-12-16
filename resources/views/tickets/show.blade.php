@@ -50,10 +50,10 @@
         ];
     @endphp
 
-    <a href="{{ route('tickets.index') }}"
+    <a href="{{ route('attendance.index', $returnContext) }}"
         class="inline-flex w-fit items-center gap-1.5 rounded-lg py-1.5 text-xs font-bold text-muted transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg">
         <span class="material-symbols-outlined icon-sm" aria-hidden="true">arrow_back</span>
-        <span>Volver a Tickets</span>
+        <span>Volver a Asistencia</span>
     </a>
 
     <div class="flex flex-col gap-1">

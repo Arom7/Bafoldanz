@@ -83,8 +83,8 @@
                     </span>
                 @endif
 
-                <a href="{{ route('tickets.show', $ticket) }}"
-                    class="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] font-bold text-white transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                <a href="{{ route('tickets.show', [$ticket, ...$filterContext, 'date' => $date]) }}"
+                    class="relative inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] font-bold text-white transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-2.5 before:content-[''] hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                     aria-label="Ver ticket de {{ $student->name }}">
                     <span class="material-symbols-outlined text-[13px] text-secondary" aria-hidden="true">confirmation_number</span>
                     {{ $balance }} {{ $balance === 1 ? 'clase' : 'clases' }}

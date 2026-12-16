@@ -115,10 +115,10 @@
 
     <form id="{{ $idPrefix }}-filters" method="GET" action="{{ $action }}" data-filter-form
         class="flex flex-col gap-2 sm:flex-row">
-        <input type="hidden" name="branch_id" value="{{ $selectedBranch }}" data-filter-input="branch">
-        <input type="hidden" name="group_id" value="{{ $selectedGroup }}" data-filter-input="group">
+        <input type="hidden" name="branch_id" value="{{ $selectedBranch }}" data-filter-input="branch" autocomplete="off">
+        <input type="hidden" name="group_id" value="{{ $selectedGroup }}" data-filter-input="group" autocomplete="off">
         @if (! empty($statusOptions))
-            <input type="hidden" name="status" value="{{ $selectedStatus }}" data-filter-input="status">
+            <input type="hidden" name="status" value="{{ $selectedStatus }}" data-filter-input="status" autocomplete="off">
         @endif
 
         <div class="relative flex-1">
