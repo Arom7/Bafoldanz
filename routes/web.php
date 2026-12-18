@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\TicketController;
 use Illuminate\Support\Facades\Route;
@@ -24,3 +25,7 @@ Route::patch('/attendance/{attendance}/correct', [AttendanceController::class, '
 
 // Detalle de ticket: se abre desde el pase de lista (no hay listado propio)
 Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
+
+// Rutas para pagos
+Route::get('/payments/create', [PaymentController::class, 'create'])->name('payments.create');
+Route::post('/payments', [PaymentController::class, 'store'])->name('payments.store');
