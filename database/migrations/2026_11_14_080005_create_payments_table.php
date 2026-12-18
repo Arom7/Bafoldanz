@@ -13,21 +13,18 @@ return new class extends Migration
     {
         Schema::create('payments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('student_id')->constrained()->cascadeOnUpdate()->restrictOnDelete();
+            $table->foreignId('ticket_id')->constrained()->cascadeOnUpdate()->restrictOnDelete();
             $table->date('month');
             $table->decimal('amount', 10, 2);
             $table->enum('method', ['Efectivo', 'Pago por QR']);
             $table->date('paid_at');
             $table->foreignId('received_by')->constrained('users')->cascadeOnUpdate()->restrictOnDelete();
-            $table->dateTime('voided_at')->nullable();
-            $table->foreignId('voided_by')->nullable()->constrained('users')->cascadeOnUpdate()->restrictOnDelete();
-            $table->string('void_reason')->nullable();
+            $table->dateTime('voided_at')->nullable();  // Fecha en que se anulo el pago
+            $table->foreignId('voided_by')->nullable()->constrained('users')->cascadeOnUpdate()->restrictOnDelete(); // Usuario que elimino el pago
+            $table->string('void_reason')->nullable();  // Razon de la eliminacion
             $table->timestamps();
-
-            // Sin unique: la unicidad de "un pago vigente por alumno y mes"
-            // se valida en PaymentService contra registros no anulados
-            // (así se permite re-cobrar un mes tras anular).
-            $table->index(['student_id', 'month']);
+            // Indices para optimizar consultas frecuentes
+            $table->index(['ticket_id', 'month']);
             $table->index('month');
         });
     }

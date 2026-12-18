@@ -457,7 +457,7 @@ class AttendanceService
             throw InsufficientCreditsException::forReservation();
         }
 
-        $paymentDate = Payment::lastEligiblePaymentDate($ticket->student_id, $date);
+        $paymentDate = Payment::lastEligiblePaymentDate($ticket->id, $date);
 
         if ($paymentDate === null) {
             throw JustificationPaymentRequiredException::forDate();

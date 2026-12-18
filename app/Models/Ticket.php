@@ -55,4 +55,14 @@ class Ticket extends Model
     {
         return $this->hasMany(Attendance::class);
     }
+
+    /**
+     * Pagos realizados sobre el ticket.
+     *
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
 }

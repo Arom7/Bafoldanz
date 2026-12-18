@@ -4,13 +4,14 @@ namespace App\Models;
 
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
-#[Fillable(['student_id', 'month', 'amount', 'method', 'paid_at', 'received_by', 'voided_at', 'voided_by', 'void_reason'])]
+#[Fillable(['ticket_id', 'month', 'amount', 'method', 'paid_at', 'received_by', 'voided_at', 'voided_by', 'void_reason'])]
 class Payment extends Model
 {
     /**
@@ -54,11 +55,11 @@ class Payment extends Model
     }
 
     /**
-     * @return BelongsTo<Student, $this>
+     * @return BelongsTo<Ticket, $this>
      */
-    public function student(): BelongsTo
+    public function ticket(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Ticket::class);
     }
 
     /**
@@ -82,16 +83,41 @@ class Payment extends Model
     }
 
     /**
+     * Pagos vigentes (no anulados).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereNull('voided_at');
+    }
+
+    /**
+     * Pagos cuyo `month` corresponde al mes indicado (`YYYY-MM`).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeInMonth(Builder $query, string $month): void
+    {
+        $query->whereDate(
+            'month',
+            Carbon::parse(strlen($month) === 7 ? $month.'-01' : $month)
+                ->startOfMonth()
+                ->toDateString(),
+        );
+    }
+
+    /**
      * Fecha del último pago vigente con `paid_at` anterior o igual a la falta.
      *
      * No se implementa como scope porque Eloquent convierte un retorno `null`
      * del scope en el propio query builder; aquí el `null` es un resultado
      * de dominio válido (no hay pago elegible).
      */
-    public static function lastEligiblePaymentDate(int $studentId, string $date): ?string
+    public static function lastEligiblePaymentDate(int $ticketId, string $date): ?string
     {
         $payment = static::query()
-            ->where('student_id', $studentId)
+            ->where('ticket_id', $ticketId)
             ->whereNull('voided_at')
             ->whereDate('paid_at', '<=', $date)
             ->orderByDesc('paid_at')

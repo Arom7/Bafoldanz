@@ -295,8 +295,8 @@ class StudentService
             ->max('date');
 
         $lastPayment = Payment::query()
-            ->where('student_id', $student->id)
-            ->whereNull('voided_at')
+            ->active()
+            ->where('ticket_id', $student->ticket?->id)
             ->max('paid_at');
 
         return collect([

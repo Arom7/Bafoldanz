@@ -3,7 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Payment;
-use App\Models\Student;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,7 +20,7 @@ class PaymentFactory extends Factory
     public function definition(): array
     {
         return [
-            'student_id' => Student::factory(),
+            'ticket_id' => Ticket::factory(),
             'month' => now()->startOfMonth()->toDateString(),
             'amount' => '120.00',
             'method' => fake()->randomElement(Payment::METHODS),
