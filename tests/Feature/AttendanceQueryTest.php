@@ -107,7 +107,7 @@ class AttendanceQueryTest extends TestCase
     {
         $ticket = Ticket::factory()->create();
 
-        Payment::factory()->for($ticket->student)->create([
+        Payment::factory()->for($ticket)->create([
             'month' => '2026-12-01',
             'paid_at' => '2026-12-01',
         ]);

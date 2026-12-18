@@ -71,7 +71,7 @@ class AttendanceJustificationTest extends TestCase
     {
         $ticket = Ticket::factory()->create();
 
-        Payment::factory()->for($ticket->student)->voided()->create([
+        Payment::factory()->for($ticket)->voided()->create([
             'month' => '2026-12-01',
             'paid_at' => '2026-12-01',
         ]);
@@ -143,7 +143,7 @@ class AttendanceJustificationTest extends TestCase
 
         Attendance::query()->update(['makeup_status' => 'completed']);
 
-        Payment::factory()->for($ticket->student)->create([
+        Payment::factory()->for($ticket)->create([
             'month' => '2027-01-01',
             'paid_at' => '2026-12-06',
         ]);
@@ -190,7 +190,7 @@ class AttendanceJustificationTest extends TestCase
     {
         $ticket = Ticket::factory()->create();
 
-        Payment::factory()->for($ticket->student)->create([
+        Payment::factory()->for($ticket)->create([
             'month' => '2026-12-01',
             'paid_at' => $paidAt,
         ]);

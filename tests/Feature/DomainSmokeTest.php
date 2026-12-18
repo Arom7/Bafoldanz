@@ -40,10 +40,10 @@ class DomainSmokeTest extends TestCase
         $student = Student::factory()->forGroup($group)->create();
         $director = User::factory()->create();
 
-        $payment = Payment::factory()->for($student)->efectivo()->create([
+        $ticket = Ticket::factory()->for($student)->create();
+        $payment = Payment::factory()->for($ticket)->efectivo()->create([
             'received_by' => $director->id,
         ]);
-        $ticket = Ticket::factory()->for($student)->create();
         $attendance = Attendance::factory()->for($ticket)->create();
         $movement = Movement::factory()->byDirector($director)->create([
             'created_by' => $director->id,
@@ -76,6 +76,9 @@ class DomainSmokeTest extends TestCase
         $this->assertTrue($movement->createdBy->is($director));
         $this->assertTrue($movement->director->is($director));
         $this->assertTrue($student->ticket->is($ticket));
+        $this->assertTrue($payment->ticket->is($ticket));
+        $this->assertTrue($student->payments->contains($payment));
+        $this->assertTrue($ticket->payments->contains($payment));
         $this->assertTrue($ticket->attendances->contains($attendance));
         $this->assertTrue($attendance->ticket->is($ticket));
         $this->assertSame('P', $attendance->attendanceType->code);
@@ -109,6 +112,29 @@ class DomainSmokeTest extends TestCase
         $payment = Payment::factory()->create(['month' => '2026-03']);
 
         $this->assertSame('2026-03', $payment->month);
+    }
+
+    public function test_payment_scopes_filter_active_records_and_month(): void
+    {
+        $ticket = Ticket::factory()->create();
+        $active = Payment::factory()->for($ticket)->create(['month' => '2026-03']);
+        Payment::factory()->for($ticket)->create(['month' => '2025-03']);
+        $voided = Payment::factory()->for($ticket)->voided()->create(['month' => '2026-03']);
+
+        $this->assertSame(2, Payment::active()->count());
+        $this->assertTrue($active->is(Payment::active()->inMonth('2026-03')->first()));
+        $this->assertSame(1, Payment::active()->inMonth('2026-03')->count());
+        $this->assertFalse($voided->is(Payment::active()->first()));
+    }
+
+    public function test_same_month_of_different_years_is_allowed_for_the_same_ticket(): void
+    {
+        $ticket = Ticket::factory()->create();
+
+        Payment::factory()->for($ticket)->create(['month' => '2025-12']);
+        Payment::factory()->for($ticket)->create(['month' => '2026-12']);
+
+        $this->assertSame(2, $ticket->payments()->count());
     }
 
     public function test_payments_and_movements_keep_a_void_reason(): void

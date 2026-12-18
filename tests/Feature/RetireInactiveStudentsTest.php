@@ -102,7 +102,7 @@ class RetireInactiveStudentsTest extends TestCase
 
         Attendance::factory()->for($ticket)->create(['date' => '2026-11-20']);
 
-        Payment::factory()->for($student)->create([
+        Payment::factory()->for($ticket)->create([
             'month' => '2026-12',
             'paid_at' => '2026-12-10',
         ]);
@@ -136,7 +136,7 @@ class RetireInactiveStudentsTest extends TestCase
 
         Attendance::factory()->for($ticket)->create(['date' => '2026-11-20']);
 
-        Payment::factory()->for($student)->voided()->create([
+        Payment::factory()->for($ticket)->voided()->create([
             'month' => '2026-12',
             'paid_at' => '2026-12-18',
         ]);
