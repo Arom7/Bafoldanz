@@ -5,9 +5,13 @@ namespace App\Services;
 use App\Exceptions\PaymentAlreadyRegisteredException;
 use App\Exceptions\PaymentMonthNotAllowedException;
 use App\Exceptions\StudentNotActiveException;
+use App\Models\Branch;
+use App\Models\Group;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Ticket;
+use Closure;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +22,182 @@ use Illuminate\Support\Facades\DB;
  */
 class PaymentService
 {
-    public const TIMEZONE = 'America/La_Paz';
+    /**
+     * Tamaño fijo de página del listado de pagos.
+     */
+    public const PER_PAGE = 10;
+
+    /**
+     * Mes de trabajo (`YYYY-MM`) para consultas de pagos: si no se indica,
+     * usa el mes actual en La Paz.
+     */
+    public function resolveMonth(?string $month = null): string
+    {
+        if ($month === null || $month === '') {
+            $month = Carbon::now(config('app.timezone'))->format('Y-m');
+        }
+
+        return $this->parseMonth($month)->format('Y-m');
+    }
+
+    /**
+     * Alumnos relevantes del mes con su estado Pagado/Pendiente, filtros,
+     * orden y paginación resueltos en backend.
+     *
+     * Un alumno es Pagado si su ticket tiene un pago vigente del mes. Es
+     * Pendiente si está activo, tiene ticket y el mes cae dentro de su
+     * ventana de cobro. Un alumno retirado sin pago del mes no aparece.
+     *
+     * @param  array{month?: string|null, search?: string|null, status?: string|null, branch_id?: int|string|null, group_id?: int|string|null}  $filters
+     * @return LengthAwarePaginator<int, Student>
+     */
+    public function paginate(array $filters): LengthAwarePaginator
+    {
+        $month = $this->resolveMonth($filters['month'] ?? null);
+        $monthStart = $this->parseMonth($month)->toDateString();
+        $monthEnd = $this->parseMonth($month)->endOfMonth()->toDateString();
+
+        $paidExists = $this->paidExists($monthStart);
+        $pendingCandidate = $this->pendingCandidate($monthStart, $monthEnd);
+
+        $status = $filters['status'] ?? null;
+
+        return Student::query()
+            ->with(['registration.group.branch', 'registration.group.groupType'])
+            ->addSelect([
+                'payment_status' => DB::table('payments')
+                    ->selectRaw("'paid'")
+                    ->join('tickets', 'tickets.id', '=', 'payments.ticket_id')
+                    ->whereColumn('tickets.student_id', 'students.id')
+                    ->whereNull('payments.voided_at')
+                    ->whereDate('payments.month', $monthStart)
+                    ->limit(1),
+                'last_paid_month' => DB::table('payments')
+                    ->selectRaw('MAX(payments.month)')
+                    ->join('tickets', 'tickets.id', '=', 'payments.ticket_id')
+                    ->whereColumn('tickets.student_id', 'students.id')
+                    ->whereNull('payments.voided_at'),
+            ])
+            ->when($status === 'paid', function ($query) use ($paidExists): void {
+                $query->whereExists($paidExists);
+            })
+            ->when($status === 'pending', function ($query) use ($paidExists, $pendingCandidate): void {
+                $query->whereNotExists($paidExists)->where($pendingCandidate);
+            })
+            ->when(! in_array($status, ['paid', 'pending'], true), function ($query) use ($paidExists, $pendingCandidate): void {
+                $query->where(function ($relevant) use ($paidExists, $pendingCandidate): void {
+                    $relevant->whereExists($paidExists)->orWhere($pendingCandidate);
+                });
+            })
+            ->when($filters['search'] ?? null, function ($query, string $search): void {
+                $query->where('name', 'like', '%'.$search.'%');
+            })
+            ->when($filters['branch_id'] ?? null, function ($query, int|string $branchId): void {
+                $query->whereHas('registration.group', function ($group) use ($branchId): void {
+                    $group->where('branch_id', $branchId);
+                });
+            })
+            ->when($filters['group_id'] ?? null, function ($query, int|string $groupId): void {
+                $query->whereHas('registration', function ($registration) use ($groupId): void {
+                    $registration->where('group_id', $groupId);
+                });
+            })
+            ->orderBy('name')
+            ->paginate(self::PER_PAGE, ['*'], 'page', (int) ($filters['page'] ?? 1))
+            ->withQueryString()
+            ->through(function (Student $student): Student {
+                $student->setAttribute(
+                    'payment_status',
+                    $student->getAttribute('payment_status') === 'paid' ? 'paid' : 'pending',
+                );
+
+                $lastPaidMonth = $student->getAttribute('last_paid_month');
+                $student->setAttribute(
+                    'last_paid_month',
+                    $lastPaidMonth !== null ? Carbon::parse($lastPaidMonth)->format('Y-m') : null,
+                );
+
+                return $student;
+            });
+    }
+
+    /**
+     * Resumen del mes: cantidad de pagos vigentes, alumnos pendientes y
+     * monto recaudado. Los pagos anulados no suman en ningún total.
+     *
+     * @return array{paid: int, pending: int, collected: string}
+     */
+    public function monthSummary(?string $month = null): array
+    {
+        $month = $this->resolveMonth($month);
+        $monthStart = $this->parseMonth($month)->toDateString();
+        $monthEnd = $this->parseMonth($month)->endOfMonth()->toDateString();
+
+        $totals = Payment::query()
+            ->active()
+            ->inMonth($month)
+            ->selectRaw('COUNT(*) as paid_count, COALESCE(SUM(amount), 0) as collected')
+            ->first();
+
+        $pending = Student::query()
+            ->whereNotExists($this->paidExists($monthStart))
+            ->where($this->pendingCandidate($monthStart, $monthEnd))
+            ->count();
+
+        return [
+            'paid' => (int) ($totals->paid_count ?? 0),
+            'pending' => $pending,
+            'collected' => number_format((float) ($totals->collected ?? 0), 2, '.', ''),
+        ];
+    }
+
+    /**
+     * Últimos pagos vigentes para el historial reciente del listado.
+     *
+     * @return Collection<int, Payment>
+     */
+    public function recentPayments(int $limit = 30): Collection
+    {
+        return Payment::query()
+            ->active()
+            ->with(['ticket.student', 'receivedBy'])
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Subconsulta de existencia de pago vigente del alumno en el mes.
+     */
+    private function paidExists(string $monthStart): Closure
+    {
+        return function ($query) use ($monthStart): void {
+            $query->selectRaw('1')
+                ->from('payments')
+                ->join('tickets', 'tickets.id', '=', 'payments.ticket_id')
+                ->whereColumn('tickets.student_id', 'students.id')
+                ->whereNull('payments.voided_at')
+                ->whereDate('payments.month', $monthStart);
+        };
+    }
+
+    /**
+     * Condición de alumno activo con ticket y mes dentro de su ventana de
+     * cobro (límites de mes, sin prorrateo).
+     */
+    private function pendingCandidate(string $monthStart, string $monthEnd): Closure
+    {
+        return function ($query) use ($monthStart, $monthEnd): void {
+            $query->where('active', true)
+                ->where('enrolled_at', '<=', $monthEnd)
+                ->where(function ($retired) use ($monthStart): void {
+                    $retired->whereNull('retired_at')
+                        ->orWhere('retired_at', '>=', $monthStart);
+                })
+                ->whereHas('ticket');
+        };
+    }
 
     /**
      * Alumnos activos con ticket para el selector del formulario de pago.
@@ -55,8 +234,8 @@ class PaymentService
                 throw StudentNotActiveException::forPayment();
             }
 
-            $month = Carbon::createFromFormat('!Y-m', $data['month'], self::TIMEZONE);
-            $currentMonth = Carbon::now(self::TIMEZONE)->startOfMonth();
+            $month = $this->parseMonth($data['month']);
+            $currentMonth = Carbon::now(config('app.timezone'))->startOfMonth();
 
             if ($month->greaterThan($currentMonth)) {
                 throw PaymentMonthNotAllowedException::future();
@@ -80,7 +259,7 @@ class PaymentService
                 'month' => $month->toDateString(),
                 'amount' => $student->fee,
                 'method' => $data['method'],
-                'paid_at' => Carbon::now(self::TIMEZONE)->toDateString(),
+                'paid_at' => Carbon::now(config('app.timezone'))->toDateString(),
                 'received_by' => (int) config('payments.received_by_id'),
             ]);
 
@@ -88,6 +267,15 @@ class PaymentService
 
             return $payment;
         });
+    }
+
+    /**
+     * Interpreta un mes `YYYY-MM` en la zona horaria de negocio y lo devuelve
+     * como primer día del mes a las 00:00.
+     */
+    private function parseMonth(string $month): Carbon
+    {
+        return Carbon::createFromFormat('!Y-m', $month, config('app.timezone'))->startOfMonth();
     }
 
     /**
