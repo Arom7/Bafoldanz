@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\PaymentAlreadyRegisteredException;
+use App\Exceptions\PaymentAlreadyVoidedException;
 use App\Exceptions\PaymentMonthNotAllowedException;
 use App\Exceptions\StudentNotActiveException;
 use App\Models\Payment;
@@ -24,6 +25,10 @@ class PaymentService
      * Tamaño fijo de página del listado de pagos.
      */
     public const PER_PAGE = 10;
+
+    public function __construct(
+        private readonly StudentService $students,
+    ) {}
 
     /**
      * Mes de trabajo (`YYYY-MM`) para consultas de pagos: si no se indica,
@@ -264,6 +269,45 @@ class PaymentService
             $ticket->increment('credits_balance', Ticket::RENEWAL_CREDITS);
 
             return $payment;
+        });
+    }
+
+    /**
+     * Anula un pago vigente con auditoría y aplica sus efectos de dominio en
+     * una sola transacción: saldo del ticket en 0, `J` pendiente cancelada sin
+     * generar `F` y baja del alumno.
+     */
+    public function void(Payment $payment, ?string $reason = null): Payment
+    {
+        return DB::transaction(function () use ($payment, $reason): Payment {
+            $lockedPayment = Payment::query()
+                ->lockForUpdate()
+                ->findOrFail($payment->id);
+
+            if ($lockedPayment->voided_at !== null) {
+                throw PaymentAlreadyVoidedException::forPayment();
+            }
+
+            $ticket = Ticket::query()
+                ->lockForUpdate()
+                ->findOrFail($lockedPayment->ticket_id);
+
+            $student = Student::withTrashed()
+                ->lockForUpdate()
+                ->findOrFail($ticket->student_id);
+
+            $now = Carbon::now(config('app.timezone'));
+            $reason = $reason !== null ? trim($reason) : null;
+
+            $lockedPayment->update([
+                'voided_at' => $now,
+                'voided_by' => (int) config('payments.received_by_id'),
+                'void_reason' => $reason !== '' ? $reason : null,
+            ]);
+
+            $this->students->retireStudent($student, $ticket, $now);
+
+            return $lockedPayment;
         });
     }
 

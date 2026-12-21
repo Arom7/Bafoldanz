@@ -4,9 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\IndexPaymentRequest;
 use App\Http\Requests\StorePaymentRequest;
+use App\Http\Requests\VoidPaymentRequest;
 use App\Models\Payment;
-use App\Services\PaymentService;
 use App\Services\FilterOptionsService;
+use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -65,5 +66,17 @@ class PaymentController extends Controller
         return redirect()
             ->route('payments.index', ['month' => $payment->month])
             ->with('success', 'Pago registrado');
+    }
+
+    /**
+     * Anula la mensualidad y aplica sus efectos sobre ticket y alumno.
+     */
+    public function void(VoidPaymentRequest $request, Payment $payment): RedirectResponse
+    {
+        $payment = $this->payments->void($payment, $request->validated('void_reason'));
+
+        return redirect()
+            ->route('payments.index', ['month' => $payment->month])
+            ->with('success', 'Pago anulado');
     }
 }

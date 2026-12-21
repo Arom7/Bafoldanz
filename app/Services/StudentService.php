@@ -226,21 +226,34 @@ class StudentService
                 return false;
             }
 
-            // Una `J` pendiente se cancela al retirar; nunca genera `F`.
-            Attendance::query()
-                ->pendingJustifications($ticket->id)
-                ->update(['makeup_status' => Attendance::MAKEUP_CANCELLED]);
-
-            $ticket->update(['credits_balance' => 0]);
-
-            $locked->update([
-                'active' => false,
-                'is_promo' => false,
-                'retired_at' => $now->toDateString(),
-            ]);
+            $this->retireStudent($locked, $ticket, $now);
 
             return true;
         });
+    }
+
+    /**
+     * Aplica la baja del alumno sobre su ticket: saldo en 0, cancela una `J`
+     * pendiente sin generar `F` y deja al alumno retirado. Se comparte entre
+     * la baja automática y la anulación de un pago; el llamador debe abrir la
+     * transacción y bloquear los registros.
+     */
+    public function retireStudent(Student $student, Ticket $ticket, ?Carbon $now = null): void
+    {
+        $now ??= Carbon::now(self::TIMEZONE);
+
+        // Una `J` pendiente se cancela al retirar; nunca genera `F`.
+        Attendance::query()
+            ->pendingJustifications($ticket->id)
+            ->update(['makeup_status' => Attendance::MAKEUP_CANCELLED]);
+
+        $ticket->update(['credits_balance' => 0]);
+
+        $student->update([
+            'active' => false,
+            'is_promo' => false,
+            'retired_at' => $now->toDateString(),
+        ]);
     }
 
     /**
