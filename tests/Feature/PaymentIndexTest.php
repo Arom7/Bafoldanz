@@ -52,6 +52,18 @@ class PaymentIndexTest extends TestCase
             ->assertViewHas('filters', fn (array $filters): bool => $filters['month'] === '2026-12');
     }
 
+    public function test_navigation_tab_for_payments_is_active_on_index_and_create(): void
+    {
+        $index = $this->get('/payments?month=2026-12')->assertOk()->getContent();
+        $create = $this->get('/payments/create')->assertOk()->getContent();
+        $pattern = '#<a class="tab\s+active\s*" href="'.preg_quote(route('payments.index'), '#').'"#';
+
+        $this->assertMatchesRegularExpression($pattern, $index);
+        $this->assertMatchesRegularExpression($pattern, $create);
+        $this->assertSame(1, preg_match_all('/class="tab\s+active/', $index));
+        $this->assertSame(1, preg_match_all('/class="tab\s+active/', $create));
+    }
+
     public function test_index_shows_month_status_summary_and_recent_history(): void
     {
         $paid = $this->studentWithTicket(['name' => 'Ana']);
