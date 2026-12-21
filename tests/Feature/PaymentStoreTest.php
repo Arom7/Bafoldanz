@@ -50,6 +50,7 @@ class PaymentStoreTest extends TestCase
             ->assertSee('Valeria')
             ->assertSee('Pago por QR')
             ->assertDontSee('Bailarina Retirada')
+            ->assertSee('href="'.route('payments.index').'"', false)
             ->assertViewHas('selectedStudentId', (string) $ticket->student_id);
     }
 
