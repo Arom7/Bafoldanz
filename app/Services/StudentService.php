@@ -68,31 +68,6 @@ class StudentService
     }
 
     /**
-     * Catálogos usados por los filtros del listado.
-     *
-     * Los grupos del listado incluyen activos e inactivos que tengan
-     * inscripciones, para no perder alumnos retirados. Se filtran por sede
-     * cuando el listado ya tiene una seleccionada.
-     *
-     * @return array{branches: Collection<int, Branch>, groups: Collection<int, Group>}
-     */
-    public function filterOptions(int|string|null $branchId = null): array
-    {
-        return [
-            'branches' => Branch::query()->orderBy('name')->get(['id', 'name']),
-            'groups' => Group::query()
-                ->when($branchId, function (Builder $query, int|string $branchId): void {
-                    $query->where('branch_id', $branchId);
-                })
-                ->whereHas('registrations')
-                ->with(['branch:id,name', 'groupType:id,name'])
-                ->orderBy('branch_id')
-                ->orderBy('hour_start')
-                ->get(['id', 'branch_id', 'group_type_id', 'hour_start', 'hour_end']),
-        ];
-    }
-
-    /**
      * Grupos activos para los selectores de alta, edición y reactivación.
      *
      * @return Collection<int, Group>

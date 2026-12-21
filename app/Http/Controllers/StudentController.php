@@ -9,10 +9,14 @@ use App\Models\Student;
 use App\Services\StudentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use App\Services\FilterOptionsService;
 
 class StudentController extends Controller
 {
-    public function __construct(private readonly StudentService $students) {}
+    public function __construct(
+        private readonly StudentService $students,
+        private readonly FilterOptionsService $filterOptions
+    ) {}
 
     /**
      * Listado de alumnos: filtros, orden y paginación server-side.
@@ -20,7 +24,7 @@ class StudentController extends Controller
     public function index(IndexStudentRequest $request): View
     {
         $filters = $request->validated();
-        $options = $this->students->filterOptions($filters['branch_id'] ?? null);
+        $options = $this->filterOptions->forListings($filters['branch_id'] ?? null);
 
         return view('students.index', [
             'students' => $this->students->paginate($filters),
