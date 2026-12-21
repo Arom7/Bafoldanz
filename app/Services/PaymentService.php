@@ -5,8 +5,6 @@ namespace App\Services;
 use App\Exceptions\PaymentAlreadyRegisteredException;
 use App\Exceptions\PaymentMonthNotAllowedException;
 use App\Exceptions\StudentNotActiveException;
-use App\Models\Branch;
-use App\Models\Group;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Ticket;

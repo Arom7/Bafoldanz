@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\FilterOptionsService;
 use App\Services\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -226,8 +227,8 @@ class PaymentServiceTest extends TestCase
         $this->studentWithTicket([], $branchB, $groupB);
         Group::factory()->for($branchA)->create();
 
-        $all = $this->payments->filterOptions();
-        $north = $this->payments->filterOptions($branchB->id);
+        $all = app(FilterOptionsService::class)->forListings();
+        $north = app(FilterOptionsService::class)->forListings($branchB->id);
 
         $this->assertSame(['Centro', 'Norte'], $all['branches']->pluck('name')->all());
         $this->assertSame([$groupA->id, $groupB->id], $all['groups']->pluck('id')->sort()->values()->all());
