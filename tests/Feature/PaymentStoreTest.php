@@ -63,7 +63,7 @@ class PaymentStoreTest extends TestCase
             'method' => 'Efectivo',
         ]);
 
-        $response->assertRedirect(route('students.index'));
+        $response->assertRedirect(route('payments.index', ['month' => '2026-12']));
         $response->assertSessionHas('success', 'Pago registrado');
 
         $this->assertDatabaseHas('payments', [

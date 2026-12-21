@@ -57,6 +57,10 @@
             <span class="material-symbols-outlined icon-md">fact_check</span>
             <span>Asistencia</span>
         </a>
+        <a class="tab @if (request()->is('payments*')) active @endif" href="{{ route('payments.index') }}">
+            <span class="material-symbols-outlined icon-md">payments</span>
+            <span>Pagos</span>
+        </a>
     </nav>
 
     <div id="ui-modal" class="ui-modal" hidden aria-hidden="true">
