@@ -296,11 +296,11 @@ Referencia: «Bafoldanz - Registro de Nuevo Alumno».
 Patrón extrapolado del mockup (no hay pantalla específica):
 
 1. Título «Bailarines» + CTA «Agregar bailarín».
-2. Componente compartido de filtros (`x-filters.panel`): pills de sede, tarjetas de grupo/horario, pills de estado (Todos/Activos/Retirados), búsqueda y botón «Limpiar filtros» en la cabecera del listado.
+2. Componente compartido de filtros (`x-filters.panel`): pills de sede, tarjetas de grupo/horario, pills de estado (Todos/Activos/Retirados), búsqueda y botón «Limpiar filtros» en la cabecera del listado. Las pills de sede usan el acento primario; las de estado usan cian para diferenciarse.
 3. Contador de resultados y orden `name ASC`.
-4. Filas: avatar, nombre, grupo · sucursal, mensualidad, pill Activo/Retirado, acciones «Editar» y «Retirar».
-5. Paginación server-side fija de 10, conservando filtros.
-6. Estado vacío con CTA de alta.
+4. Tarjetas: avatar con iniciales (cian para activos, gris para retirados), nombre, chips de grupo y sede, bloque de horario (cian) y mensualidad (ámbar), pill Activo/Retirado con punto indicador y acciones «Editar» y «Retirar».
+5. Paginación server-side fija de 10, conservando filtros, con botones compactos y iconos de navegación.
+6. Estado vacío con icono `search_off` y CTA de alta.
 
 ### 5.4 Asistencia y tickets
 
@@ -316,6 +316,7 @@ Patrón extrapolado (el mockup no la incluye):
 
 ### 5.4.1 Detalle del ticket
 
+0. No existe un listado de tickets: el detalle se abre desde el chip de saldo de cada tarjeta de Asistencia (área táctil ≥ 44 px). El botón «Volver a Asistencia» conserva fecha, sede, grupo, búsqueda y página; si el contexto no es válido, se regresa a Asistencia con el error en el modal. La pestaña Asistencia permanece activa.
 1. Encabezado con nombre del bailarín, grupo y saldo actual.
 2. Estado de la renovación y aviso si está cerca de la baja automática (15 días sin una marca ni una renovación).
 3. Historial cronológico: fecha, marca y, para `J`, el estado de la reserva y su vencimiento.

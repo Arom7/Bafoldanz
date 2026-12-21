@@ -63,6 +63,7 @@ En la interfaz se les llama "bailarines"; en el código, `Student` (glosario en 
   - `H` — Feriado (-1 clase)
   - `S` — Suspendida por academia (0 clases)
 - Un alumno no puede tener más de una marca de clase (`session`) registrada por día. Si se corrige una marca, se actualiza la marca vigente del día y se recalcula el saldo en la misma transacción; en v1 no se conserva historial append-only (decisión 2026-12-05). Las correcciones solo las realizan las directoras.
+- Se corrigen marcas de clase entre `P`, `F`, `H`, `S` y `J`. Una `R` no se corrige (se gestiona desde el flujo de reposición) ni se usa como tipo destino. Una `J` ya resuelta (`completed`, `expired` o `cancelled`) no se corrige. Si una `J` cambia a otro tipo, la reserva se libera; si una marca pasa a `J`, debe cumplir las reglas de la falta justificada.
 - El flujo de falta justificada es especial:
   - Para registrar una `J` se revisa el último pago vigente cuya `paid_at` sea anterior o igual a la fecha de la falta. Si no existe un pago elegible, no se permite la `J`.
   - No debe existir otra `J` desde ese pago hasta la fecha de la falta: se permite **una falta justificada por pago**. Además, solo puede haber **una `J` pendiente** por alumno.
@@ -85,10 +86,11 @@ En la interfaz se les llama "bailarines"; en el código, `Student` (glosario en 
 
 ## Pagos / mensualidades
 
-- El pago corresponde a un **mes** (`YYYY-MM`) y a un alumno.
+- El pago corresponde a un **mes** (`YYYY-MM`) y a un alumno (a través de su ticket).
 - Monto por defecto = mensualidad vigente del alumno (puede ser el de promoción).
-- Medios de pago: **Efectivo** y **QR bancario** (únicos en v1).
-- **Un solo pago vigente por alumno y mes**.
+- Medios de pago: **Efectivo** y **Pago por QR** (QR bancario; únicos en v1).
+- **Un solo pago vigente por ticket y mes**. Un pago anulado no bloquea un cobro nuevo del mismo mes.
+- Rango permitido: mes actual o anteriores dentro de la ventana de cobro; **nunca meses futuros**.
 - Estado por mes: **Pagado / Pendiente**.
 - Al cobrar se registran automáticamente la fecha del cobro y la **directora que cobró** (obligatoria). El alumno pasa al estado "Pagado" del mes correspondiente.
 - **Anulación**: se puede anular un pago registrado por error, con registro de quién y cuándo anuló (y un motivo opcional). Tras anular, el mes deja de estar pagado; como la anulación da de baja al alumno, el nuevo cobro se hace mediante la reactivación. El mes anulado solo aparece como pendiente si queda dentro de la ventana de cobro.
@@ -115,6 +117,19 @@ En la interfaz se les llama "bailarines"; en el código, `Student` (glosario en 
 - Indicadores: alumnos activos, mensualidades pagadas del mes seleccionado, pendientes ("por regularizar") del mes seleccionado, e **ingresos históricos** (todos los pagos vigentes, sin filtro de periodo).
 - El **mes seleccionado** se elige con un selector (parámetro `?month=YYYY-MM` en la URL); por defecto el mes actual en hora de Bolivia. Es el mismo selector que usa la sección de pagos.
 - Alertas: listado de alumnos activos con mensualidad pendiente en el mes seleccionado.
+
+## Cálculos operativos
+
+Estas fórmulas son la referencia para Services, tests y documentación de esquema.
+
+- **Pendientes del mes seleccionado**: alumnos activos cuyo ticket no tiene pago vigente con `month` = mes seleccionado, siempre que el mes esté dentro de su ventana de cobro (`enrolled_at ≤ fin de mes` y, si existe `retired_at`, `retired_at ≥ inicio de mes`).
+- **Ingresos**: suma de `payments.amount` vigentes dentro del rango, por `month` del pago. En el dashboard son históricos (sin filtro de periodo); en Finanzas usan el rango seleccionado.
+- **Salidas**: suma de `movements.amount` vigentes dentro del rango, por `date` del movimiento.
+- **Saldo de caja** = ingresos − salidas del rango seleccionado.
+- **Cierre del mes (reparto 50/50)**: cálculo informativo que no registra salidas. Usa el mes calendario actual:
+  `disponible = pagos vigentes del mes − salidas vigentes del mes − reserva`; cada directora recibe `disponible / 2` y, si `disponible < 0`, no hay reparto. La reserva la ingresa la directora en la vista (default 0, no persistida en v1).
+- **Anulación**: pagos y movimientos con `voided_at` no nulo no suman en ningún total. Los pagos no generan movimientos de caja.
+- Las fechas y los meses se calculan en `America/La_Paz`; `month` se deriva de la fecha local, nunca de UTC.
 
 ## Roles y usuarios (v1)
 

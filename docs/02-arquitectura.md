@@ -40,7 +40,8 @@ Para este MVP se adopta una arquitectura **server-first** con Blade:
 Contrato de query params para listados (v1):
 
 - `search` (string, búsqueda por nombre)
-- `status` (`active|retired`)
+- `status` (`active|retired` en alumnos; `paid|pending` en pagos)
+- `month` (`YYYY-MM`, solo pagos: actual o anterior, nunca futuro)
 - `branch_id` (int)
 - `group_id` (int)
 - `page` (int, del paginador)
@@ -64,21 +65,24 @@ Reglas v1:
 app/
 ├── Http/
 │   ├── Controllers/     # Controladores delgados: reciben Request, delegan en Services, devuelven respuesta
-│   │   ├── Auth/SessionController.php   # login/logout (solo directoras)
 │   │   ├── StudentController.php
 │   │   ├── AttendanceController.php
 │   │   ├── PaymentController.php
-│   │   ├── FinanceController.php
 │   │   ├── TicketController.php
-│   │   └── DashboardController.php
+│   │   └── (planificados) Auth/SessionController, DashboardController, FinanceController
 │   ├── Requests/        # Form Requests: validación de entrada
-│   │   ├── StoreStudentRequest.php
-│   │   ├── UpdateStudentRequest.php
+│   │   ├── IndexStudentRequest.php
+│   │   ├── StudentRequest.php
+│   │   ├── ToggleStudentRequest.php
+│   │   ├── IndexAttendanceRequest.php
 │   │   ├── StoreAttendanceRequest.php
 │   │   ├── CorrectAttendanceRequest.php
+│   │   ├── ShowTicketRequest.php
+│   │   ├── IndexPaymentRequest.php
 │   │   ├── StorePaymentRequest.php
-│   │   └── StoreMovementRequest.php
-│   └── Middleware/      # auth (sesión), role (spatie)
+│   │   ├── VoidPaymentRequest.php
+│   │   └── Concerns/    # reglas compartidas de filtros y datos de alumno
+│   └── Middleware/      # (planificado) auth de sesión y role de spatie
 ├── Models/              # Modelos Eloquent con relaciones, casts y scopes
 │   ├── User.php
 │   ├── Branch.php
@@ -91,14 +95,19 @@ app/
 │   ├── AttendanceType.php
 │   ├── Ticket.php
 │   └── Movement.php
+├── Support/             # Utilidades transversales sin estado (LocalTime: ahora en America/La_Paz)
 ├── Services/            # LÓGICA DE NEGOCIO (aquí vive todo lo importante)
 │   ├── StudentService.php
 │   ├── AttendanceService.php
 │   ├── PaymentService.php
 │   ├── TicketService.php
-│   └── FinanceService.php
+│   ├── FilterOptionsService.php
+│   └── (planificado) FinanceService.php
+├── Exceptions/          # Excepciones de dominio con factories estáticos
 ├── Console/Commands/    # cierre de J y baja automática a las 21:00
 └── ... (Providers, etc.)
+
+config/bafoldanz.php     # Reglas numéricas centralizadas (días, hora de corte)
 
 database/
 ├── migrations/          # Esquema de tablas
@@ -106,22 +115,22 @@ database/
 └── factories/           # Datos de prueba para tests
 
 resources/views/         # Vistas Blade
-├── layouts/app.blade.php   # Layout base: fuentes, tokens CSS, header con logo, nav inferior de 5 tabs, toasts
-├── components/ui/          # Componentes reutilizables (button, input, select, textarea, card, stat, pill, toggle, alert, toast, modal, empty-state, pagination, avatar, month-selector)
-├── auth/                   # login
-├── dashboard/              # Inicio (stats + alertas)
-├── students/               # Listado, formularios
-├── attendance/
-├── tickets/
-├── payments/
-└── finance/
+├── layouts/app.blade.php   # Layout base: fuentes, tokens CSS, header, nav inferior, toasts
+├── components/filters/     # panel.blade.php (panel de filtros compartido)
+├── components/ui/          # month-selector.blade.php, stat.blade.php
+├── students/               # listado, alta, edición, reactivación
+├── attendance/             # pase de lista
+├── tickets/                # detalle del ticket
+├── payments/               # listado, formulario de pago
+├── welcome.blade.php       # portada pública
+└── (planificados) auth/, dashboard/, finance/
 
 routes/web.php           # Todas las rutas (web clásico, no API)
 
 resources/js/
 ├── app.js                # Bootstrap global mínimo
-├── pages/                # JS por pantalla (students-index, students-form, payments-index, ...)
-└── lib/                  # Utilidades pequeñas de UI (dom/query/money), sin reglas de negocio
+├── pages/                # JS por pantalla (attendance, payments-form, payments-index, students-form, students-list)
+└── ui/                   # filters.js y modal.js (sin reglas de negocio)
 ```
 
 > La landing pública, el formulario de clase de prueba y las vistas de elencos **no se crean en v1**. Cuando se implementen (v1.1) se añadirán `resources/views/public/` y rutas propias, reutilizando el mismo layout y componentes.
@@ -129,7 +138,7 @@ resources/js/
 ## Reglas de la arquitectura
 
 1. **Controladores delgados**: reciben la petición, validan con Form Requests, delegan la operación en un Service y responden (redirect + flash / vista). **Nada de lógica de negocio ni consultas Eloquent en controladores.**
-2. **Services**: contienen las reglas de negocio y las consultas Eloquent (ej. `PaymentService::register()`, `FinanceService::summary()`, `FinanceService::splitForMonth()`).
+2. **Services**: contienen las reglas de negocio y las consultas Eloquent (ej. `PaymentService::register()`, `PaymentService::paginate()`, `PaymentService::void()`, `FinanceService::summary()`).
 3. **Modelos**: relaciones, casts, scopes de consulta reutilizables (`scopeActive`, `scopePendingForMonth`, ...). Sin lógica de casos de uso compleja.
 4. **Validación**: siempre en Form Requests, nunca inline en el controlador.
 5. **Un caso de uso = una acción de controlador + un método de service** (con nombre en inglés).
@@ -139,33 +148,58 @@ resources/js/
 9. **Operaciones de ticket atómicas**: alta de alumno + ticket, renovación, anulación, marcas y correcciones modifican el saldo en una transacción; nunca se permite un saldo negativo.
 10. **Corrección de asistencia**: la corrección actualiza la marca vigente y recalcula el saldo en una transacción; no se conserva historial de marcas.
 
-## Rutas previstas (v1)
+### Módulo Pagos (implementado)
+
+- **Controlador:** `PaymentController` (`index`, `create`, `store`, `void`).
+- **Form Requests:** `IndexPaymentRequest` valida `month`, `search`, `status`, `branch_id`, `group_id` y `page`; `StorePaymentRequest` valida `ticket_id`, `month` y `method`; `VoidPaymentRequest` valida `void_reason` opcional (máx. 255).
+- **Service:** `PaymentService` expone `resolveMonth()`, `paginate()`, `monthSummary()`, `recentPayments()`, `registerableStudents()`, `register()` y `void()`. `StudentService::retireStudent()` concentra la baja del alumno y su ticket, compartida con el retiro manual y la baja automática. Los filtros comunes de alumnos se resuelven con el scope `Student::applyListingFilters()` y los selectores con `FilterOptionsService`.
+- **Vistas y JS:** `payments/index.blade.php` + `resources/js/pages/payments-index.js` (modal de anulación), `payments/create.blade.php` + `resources/js/pages/payments-form.js` (monto de solo lectura); filtros con `resources/js/ui/filters.js`.
+- **Rutas:** `GET /payments`, `GET /payments/create`, `POST /payments` y `PATCH /payments/{payment}/void`; `store` y `void` redirigen a `payments.index` en el mes afectado. La nav inferior muestra «Pagos» activo en `payments*`.
+
+## Rutas
 
 Convención decidida: **URLs, clases y métodos en inglés**. Verbos de acción estándar de Laravel: `create` (formulario), `toggle` (retirar/reactivar), `void` (anular). El "mes seleccionado" viaja como query param (`?month=YYYY-MM`), con el mes actual en hora de Bolivia como valor por defecto.
+
+Implementadas:
+
+```
+GET    /                                  # portada pública; el panel operativo sigue en /students
+GET    /students                          # listado (sede, grupo, estado, búsqueda)
+GET    /students/create                   # formulario de alta
+POST   /students                          # crear alumno + inscripción + ticket
+GET    /students/{id}/edit                # formulario de edición
+PUT    /students/{id}                     # actualizar datos y grupo
+PATCH  /students/{id}/toggle              # retirar / reactivar
+GET    /students/{id}/reactivate          # formulario de reactivación
+GET    /attendance                        # asistencia del día + filtros + saldo del ticket
+POST   /attendance                        # registrar una marca de clase
+PATCH  /attendance/{id}/correct           # corregir una marca y recalcular saldo
+GET    /tickets/{id}                      # detalle: saldo, marcas y estado de J/R
+GET    /payments                          # estado por mes (?month=) + listado + historial reciente
+GET    /payments/create                   # formulario de registro (acepta ?student_id=)
+POST   /payments                          # registrar mensualidad; suma 13 clases
+PATCH  /payments/{payment}/void           # anular pago: saldo 0, cierra J pendiente y da de baja
+```
+
+Planificadas (no existen todavía):
 
 ```
 GET    /login                             # sesión web (sin registro público)
 POST   /login
 POST   /logout
-GET    /                                  → dashboard (stats + alertas; durante F2a redirige a /students)
-GET    /students                          # listado (sede, grupo, estado, búsqueda)
-GET    /students/create                   # formulario de alta
-POST   /students                          # crear
-GET    /students/{id}/edit                # formulario de edición
-PUT    /students/{id}                     # actualizar (nombre, grupo, sucursal, fee, día, promo)
-PATCH  /students/{id}/toggle              # retirar / reactivar (reactivar exige pago y suma 13 clases)
-GET    /attendance                        # asistencia del día + filtros de sede/grupo/fecha + saldo del ticket
-POST   /attendance                        # registrar una marca de clase (una session por ticket+día)
-PATCH  /attendance/{id}/correct           # corregir una marca y recalcular el saldo (sin historial en v1)
-GET    /tickets                           # listado de tickets con saldo y estado
-GET    /tickets/{id}                      # detalle: saldo, marcas y estado de J/R (sin historial de correcciones)
-GET    /payments                          # estado por mes (?month=) + listado últimos 30
-POST   /payments                          # registrar mensualidad; suma 13 clases al ticket
-PATCH  /payments/{id}/void                # anular pago: saldo 0, cierra J pendiente y da de baja
-GET    /finance                           # totales por rango + reparto 50/50 + listado de salidas
-POST   /finance/movements                 # registrar salida (concepto, monto, fecha, directora opcional)
-PATCH  /finance/movements/{id}/void       # anular movimiento (auditoría)
+GET    /finance                           # totales por rango + reparto 50/50 + salidas
+POST   /finance/movements                 # registrar salida
+PATCH  /finance/movements/{id}/void       # anular movimiento
 ```
+
+### Query params y cuerpos
+
+- **Contexto de `GET /tickets/{id}`:** `date` (`Y-m-d`), `branch_id`, `group_id`, `search` (máx. 100) y `page` (≥ 1). Si algo es inválido se redirige a `GET /attendance` con error en modal.
+- **Filtros `GET /students`:** `search`, `status` (`active|retired`), `branch_id`, `group_id`, `page`. `per_page` fijo en 10, orden `name ASC`, filtros persistentes.
+- **Filtros `GET /payments`:** `month` (`YYYY-MM`, actual o anterior; nunca futuro; por defecto el actual en La Paz), `search`, `status` (`paid|pending`), `branch_id`, `group_id`, `page`. `per_page` fijo en 10, orden `name ASC`, historial reciente de los últimos 30 pagos vigentes.
+- **`POST /payments`:** `ticket_id`, `month` (`YYYY-MM`) y `method` (`Efectivo` | `Pago por QR`). Redirige a `payments.index?month=...`.
+- **`PATCH /payments/{payment}/void`:** `void_reason` opcional (texto, máx. 255). Redirige a `payments.index?month=...`.
+- **`POST /attendance`:** `ticket_id`, `date`, `attendance_type_code`, `makeup_attendance_id` (para `R`) y filtros de retorno.
 
 (En v1 los catálogos `branches`, `group_types` y `groups` se cargan con **seeders**; su CRUD administrable va en v1.1 — ver `04-plan-migracion.md`.)
 
@@ -197,7 +231,7 @@ PATCH  /finance/movements/{id}/void       # anular movimiento (auditoría)
 
 ## Convenciones de trabajo
 
-Resumen en `Agents.md` (reglas del proyecto). Puntos clave:
+Resumen en `AGENTS.md` (reglas del proyecto). Puntos clave:
 
 - Tipado estricto en parámetros y retornos; PSR-12 vía Pint.
 - Clases y URLs en inglés.

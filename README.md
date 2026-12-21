@@ -5,12 +5,16 @@ Stack: PHP 8.4 + Laravel 13 + Blade + MySQL (Eloquent), diseño mobile-first con
 
 ## Documentación
 
-- Contexto del negocio: [`docs/01-contexto-negocio.md`](docs/01-contexto-negocio.md)
-- Arquitectura: [`docs/02-arquitectura.md`](docs/02-arquitectura.md)
+- Reglas de negocio: [`docs/01-contexto-negocio.md`](docs/01-contexto-negocio.md)
+- Arquitectura, convenciones y filtros: [`docs/02-arquitectura.md`](docs/02-arquitectura.md)
 - Modelo de datos: [`docs/03-modelo-datos.md`](docs/03-modelo-datos.md)
-- Plan de migración y avance: [`docs/04-plan-migracion.md`](docs/04-plan-migracion.md)
+- Plan y estado del proyecto: [`docs/04-plan-migracion.md`](docs/04-plan-migracion.md)
 - Despliegue: [`docs/05-despliegue.md`](docs/05-despliegue.md)
 - Diseño UI: [`docs/06-diseno-ui.md`](docs/06-diseno-ui.md)
+- Verificación manual: [`docs/08-verificacion-flujo-mvp.md`](docs/08-verificacion-flujo-mvp.md)
+- Índice completo: [`docs/README.md`](docs/README.md)
+
+Para trabajar en el código, empezar por [`AGENTS.md`](AGENTS.md).
 
 ## Entorno local
 
@@ -30,35 +34,25 @@ La aplicación queda en `http://localhost:8000`.
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| `GET` | `/` | Redirige a `/students` (inicio operativo durante F2a) |
+| `GET` | `/` | Portada pública; el panel operativo sigue en `/students` |
 | `GET` | `/students` | Listado de alumnos con filtros y paginación server-side |
 | `GET` | `/students/create` | Formulario de alta de alumno |
-| `POST` | `/students` | Crea el alumno y su inscripción en una transacción |
+| `POST` | `/students` | Crea el alumno, su inscripción y su ticket |
 | `GET` | `/students/{id}/edit` | Formulario de edición del bailarín |
 | `PUT` | `/students/{id}` | Actualiza datos y el grupo de la inscripción |
 | `GET` | `/students/{id}/reactivate` | Formulario para renegociar la reactivación |
 | `PATCH` | `/students/{id}/toggle` | Retira o reactiva al bailarín |
-| `GET` | `/attendance` | Pase de lista del día con filtro por grupo y saldo |
+| `GET` | `/attendance` | Pase de lista del día con filtros y saldo |
 | `POST` | `/attendance` | Registra una marca de asistencia por ticket y día |
 | `PATCH` | `/attendance/{id}/correct` | Corrige una marca y recalcula el saldo |
-| `GET` | `/tickets` | Listado de tickets con saldo y estado |
 | `GET` | `/tickets/{id}` | Detalle del ticket con su historial de marcas |
+| `GET` | `/payments` | Listado de pagos del mes: estado, totales e historial reciente |
+| `GET` | `/payments/create` | Formulario de registro de una mensualidad (`?student_id=`) |
+| `POST` | `/payments` | Registra la mensualidad y suma 13 clases al ticket |
+| `PATCH` | `/payments/{payment}/void` | Anula el pago, deja saldo 0 y da de baja al bailarín |
 
-### Filtros del listado (`GET /tickets`)
-
-- `search` — búsqueda por nombre del bailarín
-- `status` — `active` \| `retired`
-- `page` — página del paginador
-
-### Filtros del listado (`GET /students`)
-
-- `search` — búsqueda por nombre
-- `status` — `active` \| `retired`
-- `branch_id` — sucursal
-- `group_type_id` — tipo de grupo
-- `page` — página del paginador
-
-Reglas: `per_page` fijo en **10**, orden por defecto **`name ASC`** y los filtros se conservan entre páginas.
+Filtros, query params y cuerpos de cada endpoint: [`docs/02-arquitectura.md`](docs/02-arquitectura.md#rutas).
+Reglas de negocio: [`docs/01-contexto-negocio.md`](docs/01-contexto-negocio.md).
 
 ## Convenciones
 

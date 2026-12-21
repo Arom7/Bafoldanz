@@ -1,6 +1,6 @@
 # Despliegue — Docker (local + producción)
 
-Documento de diseño de la dockerización. **Todavía no existe código**: describe qué se creará, cómo se comportará y con qué convenciones se trabajará, de modo que cualquier sesión futura implemente esto sin re-decidir nada.
+Documento de diseño y operación de la dockerización. La parte local (Fase 0) está implementada; la de producción (Fase 5) sigue como diseño a ejecutar. Cualquier sesión futura debe respetar estas convenciones sin re-decidirlas.
 
 ## Contexto del entorno
 
@@ -197,7 +197,7 @@ Regla: **siempre** se ejecuta artisan/composer vía `docker compose exec app ...
 
 ## Decisiones cerradas
 
-- Motor de BD: **MySQL 8.0** (coincide con el stack definido en `Agents.md`).
+- Motor de BD: **MySQL 8.0** (coincide con el stack definido en `AGENTS.md`).
 - TLS/HTTPS: reverse proxy externo al compose.
 - Dev sin nginx: `artisan serve` es suficiente; nginx solo en producción.
 - uid/gid: 1000/1000 fijos como valores por defecto del Dockerfile (coinciden con el usuario del host).
