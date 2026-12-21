@@ -309,9 +309,24 @@
                                 </p>
                             </div>
                         </div>
-                        <p class="shrink-0 font-sans text-base font-extrabold text-white tabular-nums md:text-right">
-                            Bs. {{ number_format((float) $payment->amount, 2, ',', '.') }}
-                        </p>
+                        <div class="flex shrink-0 items-center justify-between gap-3 md:justify-end">
+                            <p class="font-sans text-base font-extrabold text-white tabular-nums md:text-right">
+                                Bs. {{ number_format((float) $payment->amount, 2, ',', '.') }}
+                            </p>
+                            <form method="POST" action="{{ route('payments.void', $payment) }}" data-void-payment-form
+                                data-student-name="{{ $paymentStudent?->name ?? 'Bailarín eliminado' }}"
+                                data-payment-month="{{ $paymentMonthLabel }}" class="m-0">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="void_reason" value="">
+                                <button type="submit"
+                                    class="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-danger/30 bg-danger/10 px-3 text-xs font-bold text-danger transition-colors hover:border-danger/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                                    aria-label="Anular pago de {{ $paymentStudent?->name ?? 'bailarín eliminado' }}">
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">undo</span>
+                                    <span>Anular</span>
+                                </button>
+                            </form>
+                        </div>
                     </li>
                 @endforeach
             </ul>
