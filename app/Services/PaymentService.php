@@ -9,9 +9,12 @@ use App\Exceptions\StudentNotActiveException;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Ticket;
+use App\Support\LocalTime;
 use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -37,7 +40,7 @@ class PaymentService
     public function resolveMonth(?string $month = null): string
     {
         if ($month === null || $month === '') {
-            $month = Carbon::now(config('app.timezone'))->format('Y-m');
+            $month = LocalTime::currentMonthKey();
         }
 
         return $this->parseMonth($month)->format('Y-m');
@@ -81,28 +84,16 @@ class PaymentService
                     ->whereColumn('tickets.student_id', 'students.id')
                     ->whereNull('payments.voided_at'),
             ])
-            ->when($status === 'paid', function ($query) use ($paidExists): void {
+            ->applyListingFilters($filters)
+            ->when($status === 'paid', function (Builder $query) use ($paidExists): void {
                 $query->whereExists($paidExists);
             })
-            ->when($status === 'pending', function ($query) use ($paidExists, $pendingCandidate): void {
+            ->when($status === 'pending', function (Builder $query) use ($paidExists, $pendingCandidate): void {
                 $query->whereNotExists($paidExists)->where($pendingCandidate);
             })
-            ->when(! in_array($status, ['paid', 'pending'], true), function ($query) use ($paidExists, $pendingCandidate): void {
-                $query->where(function ($relevant) use ($paidExists, $pendingCandidate): void {
+            ->when(! in_array($status, ['paid', 'pending'], true), function (Builder $query) use ($paidExists, $pendingCandidate): void {
+                $query->where(function (Builder $relevant) use ($paidExists, $pendingCandidate): void {
                     $relevant->whereExists($paidExists)->orWhere($pendingCandidate);
-                });
-            })
-            ->when($filters['search'] ?? null, function ($query, string $search): void {
-                $query->where('name', 'like', '%'.$search.'%');
-            })
-            ->when($filters['branch_id'] ?? null, function ($query, int|string $branchId): void {
-                $query->whereHas('registration.group', function ($group) use ($branchId): void {
-                    $group->where('branch_id', $branchId);
-                });
-            })
-            ->when($filters['group_id'] ?? null, function ($query, int|string $groupId): void {
-                $query->whereHas('registration', function ($registration) use ($groupId): void {
-                    $registration->where('group_id', $groupId);
                 });
             })
             ->orderBy('name')
@@ -175,7 +166,7 @@ class PaymentService
      */
     private function paidExists(string $monthStart): Closure
     {
-        return function ($query) use ($monthStart): void {
+        return function (QueryBuilder $query) use ($monthStart): void {
             $query->selectRaw('1')
                 ->from('payments')
                 ->join('tickets', 'tickets.id', '=', 'payments.ticket_id')
@@ -191,10 +182,10 @@ class PaymentService
      */
     private function pendingCandidate(string $monthStart, string $monthEnd): Closure
     {
-        return function ($query) use ($monthStart, $monthEnd): void {
+        return function (Builder $query) use ($monthStart, $monthEnd): void {
             $query->where('active', true)
                 ->where('enrolled_at', '<=', $monthEnd)
-                ->where(function ($retired) use ($monthStart): void {
+                ->where(function (Builder $retired) use ($monthStart): void {
                     $retired->whereNull('retired_at')
                         ->orWhere('retired_at', '>=', $monthStart);
                 })
@@ -221,6 +212,10 @@ class PaymentService
      * Registra una mensualidad y renueva el ticket del alumno en una sola
      * transacción. El monto sale de la mensualidad vigente del alumno.
      *
+     * Reglas: un pago vigente por ticket y mes, mes actual o anterior dentro
+     * de la ventana de cobro (nunca futuro) y 13 clases por pago vigente.
+     * Ver docs/01-contexto-negocio.md (Renovación y Pagos).
+     *
      * @param  array{ticket_id: int|string, month: string, method: string}  $data
      */
     public function register(array $data): Payment
@@ -238,7 +233,7 @@ class PaymentService
             }
 
             $month = $this->parseMonth($data['month']);
-            $currentMonth = Carbon::now(config('app.timezone'))->startOfMonth();
+            $currentMonth = LocalTime::currentMonth();
 
             if ($month->greaterThan($currentMonth)) {
                 throw PaymentMonthNotAllowedException::future();
@@ -262,7 +257,7 @@ class PaymentService
                 'month' => $month->toDateString(),
                 'amount' => $student->fee,
                 'method' => $data['method'],
-                'paid_at' => Carbon::now(config('app.timezone'))->toDateString(),
+                'paid_at' => LocalTime::today(),
                 'received_by' => (int) config('payments.received_by_id'),
             ]);
 
@@ -275,7 +270,8 @@ class PaymentService
     /**
      * Anula un pago vigente con auditoría y aplica sus efectos de dominio en
      * una sola transacción: saldo del ticket en 0, `J` pendiente cancelada sin
-     * generar `F` y baja del alumno.
+     * generar `F` y baja del alumno. Un pago ya anulado no se vuelve a anular.
+     * Ver docs/01-contexto-negocio.md (Pagos / mensualidades).
      */
     public function void(Payment $payment, ?string $reason = null): Payment
     {
@@ -296,7 +292,7 @@ class PaymentService
                 ->lockForUpdate()
                 ->findOrFail($ticket->student_id);
 
-            $now = Carbon::now(config('app.timezone'));
+            $now = LocalTime::now();
             $reason = $reason !== null ? trim($reason) : null;
 
             $lockedPayment->update([

@@ -7,6 +7,8 @@ use App\Http\Requests\IndexAttendanceRequest;
 use App\Http\Requests\StoreAttendanceRequest;
 use App\Models\Attendance;
 use App\Services\AttendanceService;
+use App\Services\FilterOptionsService;
+use App\Support\LocalTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -15,7 +17,10 @@ use Illuminate\View\View;
  */
 class AttendanceController extends Controller
 {
-    public function __construct(private readonly AttendanceService $attendances) {}
+    public function __construct(
+        private readonly AttendanceService $attendances,
+        private readonly FilterOptionsService $filterOptions,
+    ) {}
 
     /**
      * Pase de lista del día: alumnos activos con saldo y marcas.
@@ -23,12 +28,13 @@ class AttendanceController extends Controller
     public function index(IndexAttendanceRequest $request): View
     {
         $filters = $request->validated();
-        $filters['date'] ??= now()->toDateString();
+        $filters['date'] ??= LocalTime::today();
+        $options = $this->filterOptions->forAttendance($filters['branch_id'] ?? null);
 
         return view('attendance.index', [
             'students' => $this->attendances->roster($filters),
-            'groups' => $this->attendances->rosterGroups($filters['branch_id'] ?? null),
-            'branches' => $this->attendances->rosterBranches(),
+            'groups' => $options['groups'],
+            'branches' => $options['branches'],
             'filters' => $filters,
         ]);
     }

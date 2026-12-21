@@ -12,14 +12,12 @@ use App\Exceptions\JustificationPaymentRequiredException;
 use App\Exceptions\JustificationWindowException;
 use App\Models\Attendance;
 use App\Models\AttendanceType;
-use App\Models\Branch;
-use App\Models\Group;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Ticket;
+use App\Support\LocalTime;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -29,14 +27,6 @@ use Illuminate\Support\Facades\DB;
  */
 class AttendanceService
 {
-    /** Hora de cierre del plazo de reposición (America/La_Paz). */
-    private const DEADLINE_HOUR = 21;
-
-    /** Días calendario de vigencia de una falta justificada. */
-    private const MAKEUP_DAYS = 15;
-
-    private const TIMEZONE = 'America/La_Paz';
-
     /**
      * Tamaño de página del pase de lista.
      */
@@ -51,7 +41,7 @@ class AttendanceService
      */
     public function roster(array $filters): LengthAwarePaginator
     {
-        $date = $filters['date'] ?? now()->toDateString();
+        $date = $filters['date'] ?? LocalTime::today();
 
         return Student::query()
             ->active()
@@ -71,52 +61,10 @@ class AttendanceService
                     ->where('attendance_type_code', AttendanceType::CODE_JUSTIFIED)
                     ->where('makeup_status', Attendance::MAKEUP_PENDING),
             ])
-            ->when($filters['search'] ?? null, function (Builder $query, string $search): void {
-                $query->where('name', 'like', '%'.$search.'%');
-            })
-            ->when($filters['branch_id'] ?? null, function (Builder $query, int|string $branchId): void {
-                $query->whereHas('registration.group', function (Builder $group) use ($branchId): void {
-                    $group->where('branch_id', $branchId);
-                });
-            })
-            ->when($filters['group_id'] ?? null, function (Builder $query, int|string $groupId): void {
-                $query->whereHas('registration', function (Builder $registration) use ($groupId): void {
-                    $registration->where('group_id', $groupId);
-                });
-            })
+            ->applyListingFilters($filters)
             ->orderBy('name')
             ->paginate(self::ROSTER_PER_PAGE)
             ->withQueryString();
-    }
-
-    /**
-     * Sedes disponibles para filtrar el pase de lista.
-     *
-     * @return Collection<int, Branch>
-     */
-    public function rosterBranches(): Collection
-    {
-        return Branch::query()
-            ->orderBy('name')
-            ->get(['id', 'name']);
-    }
-
-    /**
-     * Grupos activos disponibles para filtrar el pase de lista.
-     *
-     * @return Collection<int, Group>
-     */
-    public function rosterGroups(int|string|null $branchId = null): Collection
-    {
-        return Group::query()
-            ->active()
-            ->when($branchId, function (Builder $query, int|string $branchId): void {
-                $query->where('branch_id', $branchId);
-            })
-            ->with(['branch:id,name', 'groupType:id,name'])
-            ->orderBy('branch_id')
-            ->orderBy('hour_start')
-            ->get(['id', 'branch_id', 'group_type_id', 'hour_start', 'hour_end']);
     }
 
     /**
@@ -224,12 +172,13 @@ class AttendanceService
      * seguimiento, marca la reserva como expirada y consume la clase.
      *
      * Es idempotente: una `J` ya resuelta o expirada no se vuelve a procesar.
+     * Regla de negocio: docs/01-contexto-negocio.md (Asistencia).
      *
      * @return int Cantidad de justificaciones cerradas.
      */
     public function closeExpiredJustifications(?Carbon $now = null): int
     {
-        $now ??= Carbon::now(self::TIMEZONE);
+        $now ??= LocalTime::now();
         $today = $now->toDateString();
 
         $candidates = Attendance::query()
@@ -280,8 +229,8 @@ class AttendanceService
 
     /**
      * Falta justificada: no descuenta saldo, reserva una clase y vence a
-     * los `MAKEUP_DAYS` días calendario. Solo se permite una por pago y
-     * una pendiente.
+     * los días configurados en `bafoldanz.makeup_days`. Solo se permite una
+     * por pago y una pendiente.
      */
     private function registerJustification(Ticket $ticket, string $date): Attendance
     {
@@ -375,8 +324,8 @@ class AttendanceService
             return false;
         }
 
-        $deadline = Carbon::parse($justification->expired_at->toDateString(), self::TIMEZONE)
-            ->setTime(self::DEADLINE_HOUR, 0);
+        $deadline = Carbon::parse($justification->expired_at->toDateString(), config('app.timezone'))
+            ->setTime((int) config('bafoldanz.deadline_hour'), 0);
 
         return $now->greaterThanOrEqualTo($deadline);
     }
@@ -407,9 +356,9 @@ class AttendanceService
             throw JustificationWindowException::dateAfterExpiration();
         }
 
-        $deadline = $expiredAt->copy()->setTime(self::DEADLINE_HOUR, 0);
+        $deadline = $expiredAt->copy()->setTime((int) config('bafoldanz.deadline_hour'), 0);
 
-        if (Carbon::now(self::TIMEZONE)->greaterThanOrEqualTo($deadline)) {
+        if (LocalTime::now()->greaterThanOrEqualTo($deadline)) {
             throw JustificationWindowException::deadlinePassed();
         }
     }
@@ -481,7 +430,7 @@ class AttendanceService
      */
     private function makeupDeadline(string $date): string
     {
-        return Carbon::parse($date)->addDays(self::MAKEUP_DAYS)->toDateString();
+        return Carbon::parse($date)->addDays((int) config('bafoldanz.makeup_days'))->toDateString();
     }
 
     /**

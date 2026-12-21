@@ -7,6 +7,7 @@ use App\Models\Group;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Ticket;
+use App\Support\LocalTime;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -24,14 +25,6 @@ class StudentService
      */
     public const PER_PAGE = 10;
 
-    /** Días calendario sin actividad antes de la baja automática. */
-    private const INACTIVITY_DAYS = 15;
-
-    /** Hora del corte diario (America/La_Paz). */
-    private const DEADLINE_HOUR = 21;
-
-    private const TIMEZONE = 'America/La_Paz';
-
     /**
      * Listado paginado con filtros y orden resueltos en backend.
      *
@@ -42,24 +35,12 @@ class StudentService
     {
         return Student::query()
             ->with(['registration.group.branch', 'registration.group.groupType'])
-            ->when($filters['search'] ?? null, function (Builder $query, string $search): void {
-                $query->where('name', 'like', '%'.$search.'%');
-            })
+            ->applyListingFilters($filters)
             ->when(($filters['status'] ?? null) === 'active', function (Builder $query): void {
                 $query->active();
             })
             ->when(($filters['status'] ?? null) === 'retired', function (Builder $query): void {
                 $query->retired();
-            })
-            ->when($filters['branch_id'] ?? null, function (Builder $query, int|string $branchId): void {
-                $query->whereHas('registration.group', function (Builder $group) use ($branchId): void {
-                    $group->where('branch_id', $branchId);
-                });
-            })
-            ->when($filters['group_id'] ?? null, function (Builder $query, int|string $groupId): void {
-                $query->whereHas('registration', function (Builder $registration) use ($groupId): void {
-                    $registration->where('group_id', $groupId);
-                });
             })
             ->orderBy('name')
             ->paginate(self::PER_PAGE)
@@ -91,7 +72,7 @@ class StudentService
         return DB::transaction(function () use ($data): Student {
             $student = Student::create(array_merge($this->studentAttributes($data), [
                 'active' => true,
-                'enrolled_at' => now()->toDateString(),
+                'enrolled_at' => LocalTime::today(),
                 'retired_at' => null,
             ]));
 
@@ -138,7 +119,7 @@ class StudentService
                     $student->update([
                         'active' => false,
                         'is_promo' => false,
-                        'retired_at' => now()->toDateString(),
+                        'retired_at' => LocalTime::today(),
                     ]);
                 }
 
@@ -151,7 +132,7 @@ class StudentService
 
             $student->update(array_merge($this->studentAttributes($data), [
                 'active' => true,
-                'enrolled_at' => now()->toDateString(),
+                'enrolled_at' => LocalTime::today(),
                 'retired_at' => null,
             ]));
 
@@ -173,7 +154,7 @@ class StudentService
      */
     public function retireInactiveStudents(?Carbon $now = null): int
     {
-        $now ??= Carbon::now(self::TIMEZONE);
+        $now ??= LocalTime::now();
 
         $students = Student::query()
             ->active()
@@ -235,12 +216,14 @@ class StudentService
     /**
      * Aplica la baja del alumno sobre su ticket: saldo en 0, cancela una `J`
      * pendiente sin generar `F` y deja al alumno retirado. Se comparte entre
-     * la baja automática y la anulación de un pago; el llamador debe abrir la
-     * transacción y bloquear los registros.
+     * la baja automática, el retiro manual y la anulación de un pago; el
+     * llamador debe abrir la transacción y bloquear los registros.
+     *
+     * Regla de negocio: docs/01-contexto-negocio.md (Alumnos y asistencia).
      */
     public function retireStudent(Student $student, Ticket $ticket, ?Carbon $now = null): void
     {
-        $now ??= Carbon::now(self::TIMEZONE);
+        $now ??= LocalTime::now();
 
         // Una `J` pendiente se cancela al retirar; nunca genera `F`.
         Attendance::query()
@@ -262,9 +245,9 @@ class StudentService
      */
     private function inactivityDeadlineReached(Student $student, Carbon $now): bool
     {
-        $deadline = Carbon::parse($this->lastActivityDate($student), self::TIMEZONE)
-            ->addDays(self::INACTIVITY_DAYS)
-            ->setTime(self::DEADLINE_HOUR, 0);
+        $deadline = Carbon::parse($this->lastActivityDate($student), config('app.timezone'))
+            ->addDays((int) config('bafoldanz.inactivity_days'))
+            ->setTime((int) config('bafoldanz.deadline_hour'), 0);
 
         return $now->greaterThanOrEqualTo($deadline);
     }
@@ -291,7 +274,7 @@ class StudentService
             $lastSession,
             $lastPayment,
         ])->filter()->max()
-            ?? Carbon::now(self::TIMEZONE)->toDateString();
+            ?? LocalTime::today();
     }
 
     /**

@@ -110,6 +110,31 @@ class Student extends Model
     }
 
     /**
+     * Filtros comunes de listados: búsqueda por nombre, sucursal y grupo.
+     * La sucursal y el grupo se derivan de la inscripción del alumno.
+     *
+     * @param  Builder<self>  $query
+     * @param  array{search?: string|null, branch_id?: int|string|null, group_id?: int|string|null}  $filters
+     */
+    public function scopeApplyListingFilters(Builder $query, array $filters): void
+    {
+        $query
+            ->when($filters['search'] ?? null, function (Builder $query, string $search): void {
+                $query->where('name', 'like', '%'.$search.'%');
+            })
+            ->when($filters['branch_id'] ?? null, function (Builder $query, int|string $branchId): void {
+                $query->whereHas('registration.group', function (Builder $group) use ($branchId): void {
+                    $group->where('branch_id', $branchId);
+                });
+            })
+            ->when($filters['group_id'] ?? null, function (Builder $query, int|string $groupId): void {
+                $query->whereHas('registration', function (Builder $registration) use ($groupId): void {
+                    $registration->where('group_id', $groupId);
+                });
+            });
+    }
+
+    /**
      * Alumnos retirados.
      *
      * @param  Builder<self>  $query

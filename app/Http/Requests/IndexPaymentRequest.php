@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\LocalTime;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
@@ -38,7 +39,7 @@ class IndexPaymentRequest extends FormRequest
                     }
 
                     $month = Carbon::createFromFormat('!Y-m', $value, config('app.timezone'));
-                    $currentMonth = Carbon::now(config('app.timezone'))->startOfMonth();
+                    $currentMonth = LocalTime::currentMonth();
 
                     if ($month->startOfMonth()->greaterThan($currentMonth)) {
                         $fail('No se pueden consultar meses futuros.');

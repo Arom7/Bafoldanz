@@ -7,7 +7,7 @@ use Symfony\Component\Console\Input\InputArgument;
 
 /**
  * `php artisan make:service Nombre` crea una clase de servicio en app/Services.
- * No es nativo de Laravel: stub propio agregado en la Fase 0 (ver Agents.md).
+ * No es nativo de Laravel: stub propio agregado en la Fase 0 (ver AGENTS.md).
  */
 class MakeServiceCommand extends GeneratorCommand
 {

@@ -8,9 +8,9 @@ use App\Http\Requests\VoidPaymentRequest;
 use App\Models\Payment;
 use App\Services\FilterOptionsService;
 use App\Services\PaymentService;
+use App\Support\LocalTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 class PaymentController extends Controller
@@ -49,7 +49,7 @@ class PaymentController extends Controller
         return view('payments.create', [
             'students' => $this->payments->registerableStudents(),
             'selectedStudentId' => (string) $request->query('student_id', ''),
-            'defaultMonth' => Carbon::now(config('app.timezone'))->format('Y-m'),
+            'defaultMonth' => LocalTime::currentMonthKey(),
             'methods' => Payment::METHODS,
         ]);
     }
