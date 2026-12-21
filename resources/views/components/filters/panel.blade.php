@@ -114,7 +114,7 @@
     </section>
 
     <form id="{{ $idPrefix }}-filters" method="GET" action="{{ $action }}" data-filter-form
-        class="flex flex-col gap-2 sm:flex-row">
+        class="flex flex-col gap-2 sm:flex-row sm:items-end">
         <input type="hidden" name="branch_id" value="{{ $selectedBranch }}" data-filter-input="branch" autocomplete="off">
         <input type="hidden" name="group_id" value="{{ $selectedGroup }}" data-filter-input="group" autocomplete="off">
         @if (! empty($statusOptions))

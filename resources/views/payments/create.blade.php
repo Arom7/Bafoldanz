@@ -136,7 +136,7 @@
 
         <div class="grid gap-3 md:flex md:flex-wrap">
             <button type="submit" class="btn-primary w-full md:w-auto">Registrar pago</button>
-            <a href="{{ route('students.index') }}" class="btn-secondary w-full md:w-auto">Cancelar</a>
+            <a href="{{ route('payments.index') }}" class="btn-secondary w-full md:w-auto">Cancelar</a>
         </div>
     </form>
 @endsection

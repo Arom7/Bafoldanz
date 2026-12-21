@@ -447,6 +447,7 @@
 }
 
 .pill-ok { border-radius: 9999px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--color-tertiary); background: rgba(34, 211, 238, 0.10); border: 1px solid rgba(34, 211, 238, 0.30); }
+.pill-warning { border-radius: 9999px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--color-warning); background: rgba(251, 191, 36, 0.10); border: 1px solid rgba(251, 191, 36, 0.30); }
 .pill-danger { border-radius: 9999px; padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--color-danger); background: rgba(255, 180, 171, 0.10); border: 1px solid rgba(255, 180, 171, 0.30); }
 
 @layer components {
