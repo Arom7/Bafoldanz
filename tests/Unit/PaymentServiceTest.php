@@ -3,6 +3,8 @@
 namespace Tests\Unit;
 
 use App\Exceptions\PaymentAlreadyRegisteredException;
+use App\Exceptions\PaymentAlreadyVoidedException;
+use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Group;
 use App\Models\Payment;
@@ -11,6 +13,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\FilterOptionsService;
 use App\Services\PaymentService;
+use Database\Seeders\AttendanceTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -333,6 +336,83 @@ class PaymentServiceTest extends TestCase
         ]);
 
         $this->assertCount(30, $this->payments->recentPayments());
+    }
+
+    public function test_void_marks_payment_audits_zeroes_ticket_cancels_pending_justification_and_retires_student(): void
+    {
+        $this->seed(AttendanceTypeSeeder::class);
+
+        $student = Student::factory()->create([
+            'fee' => '120.00',
+            'is_promo' => true,
+            'enrolled_at' => '2026-01-15',
+        ]);
+        $ticket = Ticket::factory()->for($student)->create(['credits_balance' => 26]);
+        $payment = Payment::factory()->for($ticket)->create([
+            'month' => '2026-12',
+            'received_by' => $this->director->id,
+        ]);
+        $justification = Attendance::factory()->for($ticket)->create([
+            'date' => '2026-12-05',
+            'attendance_type_code' => 'J',
+            'makeup_status' => 'pending',
+            'expired_at' => '2026-12-20',
+        ]);
+
+        $voided = $this->payments->void($payment, '  Cobro duplicado  ');
+
+        $this->assertSame($payment->id, $voided->id);
+        $this->assertSame('2026-12-18 10:00:00', $voided->voided_at->format('Y-m-d H:i:s'));
+        $this->assertSame($this->director->id, $voided->voided_by);
+        $this->assertSame('Cobro duplicado', $voided->void_reason);
+        $this->assertSame(0, $ticket->fresh()->credits_balance);
+        $this->assertSame('cancelled', $justification->fresh()->makeup_status);
+        $this->assertSame(0, Attendance::query()->where('record_kind', 'followup')->count());
+
+        $student->refresh();
+        $this->assertFalse($student->active);
+        $this->assertFalse($student->is_promo);
+        $this->assertSame('2026-12-18', $student->retired_at->toDateString());
+    }
+
+    public function test_void_without_reason_stores_null_reason(): void
+    {
+        $student = $this->studentWithTicket(['enrolled_at' => '2026-01-15']);
+        $payment = Payment::factory()->for($student->ticket)->create([
+            'month' => '2026-12',
+            'received_by' => $this->director->id,
+        ]);
+
+        $this->payments->void($payment, '   ');
+
+        $this->assertNull($payment->fresh()->void_reason);
+        $this->assertFalse($student->fresh()->active);
+    }
+
+    public function test_void_rejects_an_already_voided_payment_without_changing_effects(): void
+    {
+        $student = $this->studentWithTicket(['is_promo' => true]);
+        $ticket = $student->ticket;
+        $payment = Payment::factory()->for($ticket)->create([
+            'month' => '2026-12',
+            'voided_at' => '2026-12-17 09:00:00',
+            'voided_by' => $this->director->id,
+            'void_reason' => 'Original',
+        ]);
+
+        try {
+            $this->payments->void($payment, 'Otro motivo');
+            $this->fail('Se esperaba PaymentAlreadyVoidedException.');
+        } catch (PaymentAlreadyVoidedException) {
+            // La anulación es de un solo uso.
+        }
+
+        $payment->refresh();
+        $this->assertSame('2026-12-17 09:00:00', $payment->voided_at->format('Y-m-d H:i:s'));
+        $this->assertSame('Original', $payment->void_reason);
+        $this->assertTrue($student->fresh()->active);
+        $this->assertTrue($student->fresh()->is_promo);
+        $this->assertSame(13, $ticket->fresh()->credits_balance);
     }
 
     /**
