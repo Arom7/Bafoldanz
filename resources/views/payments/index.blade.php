@@ -22,7 +22,6 @@
             <div>
                 <p class="font-sans text-[11px] font-bold tracking-[0.16em] text-primary uppercase">Cobros</p>
                 <h1 class="font-sans text-2xl font-bold tracking-tight text-white md:text-3xl">Pagos</h1>
-                <p class="mt-1 text-xs text-muted">Estado del mes, totales e historial reciente.</p>
             </div>
         </div>
         <a href="{{ route('payments.create') }}" class="btn-primary w-full sm:w-auto">

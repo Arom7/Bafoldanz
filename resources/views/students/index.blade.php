@@ -12,7 +12,6 @@
             <div>
                 <p class="font-sans text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Gestión</p>
                 <h1 class="font-sans text-2xl font-bold tracking-tight text-white md:text-3xl">Bailarines</h1>
-                <p class="mt-1 text-xs text-muted">Inscripciones, mensualidades y estado de los bailarines.</p>
             </div>
         </div>
         <a href="{{ route('students.create') }}" class="btn-primary w-full sm:w-auto">

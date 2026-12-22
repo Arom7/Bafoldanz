@@ -9,5 +9,6 @@
         'action' => route('students.store'),
         'method' => 'POST',
         'submitLabel' => 'Guardar bailarín',
+        'methods' => $methods,
     ])
 @endsection

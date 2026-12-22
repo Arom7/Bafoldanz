@@ -51,6 +51,10 @@
         'isPromo' => $isPromo,
     ])
 
+    @isset($methods)
+        @include('students.partials._payment-method', ['methods' => $methods])
+    @endisset
+
     <div class="grid gap-3 md:flex md:flex-wrap">
         <button type="submit" class="btn-primary w-full md:w-auto">{{ $submitLabel ?? 'Guardar bailarín' }}</button>
         <a href="{{ route('students.index') }}" class="btn-secondary w-full md:w-auto">Cancelar</a>
