@@ -66,10 +66,11 @@ class StudentService
      * Alta de un alumno con su inscripción y su ticket en una sola transacción.
      *
      * @param  array{name: string, group_id: int|string, fee: int|float|string, payment_day: int|string, is_promo?: bool|int|string|null}  $data
+     * @param  string  $method  Método del primer pago (`Efectivo` o `Pago por QR`).
      */
-    public function create(array $data): Student
+    public function create(array $data, string $method): Student
     {
-        return DB::transaction(function () use ($data): Student {
+        return DB::transaction(function () use ($data, $method): Student {
             $student = Student::create(array_merge($this->studentAttributes($data), [
                 'active' => true,
                 'enrolled_at' => LocalTime::today(),
@@ -80,8 +81,18 @@ class StudentService
                 'group_id' => $data['group_id'],
             ]);
 
-            $student->ticket()->create([
+            $ticket = $student->ticket()->create([
                 'credits_balance' => Ticket::INITIAL_CREDITS,
+            ]);
+
+            // El primer pago cubre las 13 clases con las que nace el ticket;
+            // no se vuelven a sumar créditos como en una renovación.
+            $ticket->payments()->create([
+                'month' => LocalTime::currentMonth()->toDateString(),
+                'amount' => $student->fee,
+                'method' => $method,
+                'paid_at' => LocalTime::today(),
+                'received_by' => (int) config('payments.received_by_id'),
             ]);
 
             return $student;

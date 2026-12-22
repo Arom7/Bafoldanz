@@ -32,7 +32,7 @@ En la interfaz se les llama "bailarines"; en el código, `Student` (glosario en 
 - Datos: nombre, grupo (la sucursal se deriva del grupo), mensualidad, **día de pago** (día del mes), promoción permanente.
 - **Tarifa por defecto según la sucursal del grupo elegido**: Centro = Bs. 120, Norte = Bs. 60 (autocompleta el formulario; editable).
 - Un alumno con **promoción permanente** paga una mensualidad personalizada (ej. Bs. 90 estando en la sucursal Centro).
-- **Alta**: al registrar un alumno se crea también su inscripción al grupo y se guarda `enrolled_at` = fecha de alta.
+- **Alta**: al registrar un alumno se crea también su inscripción al grupo y se guarda `enrolled_at` = fecha de alta. Considerar que a la hora de inscripcion tambien se da el proceso de registro del primer pago segun el monto ingresado, posterior a la creacion del ticket, se debe incluir el cobro.
 - Al **retirar** un alumno (baja temporal/definitiva):
   - `active = false`, `is_promo = false`, se registra `retired_at`.
   - El retiro es lógico: los datos del alumno se conservan.

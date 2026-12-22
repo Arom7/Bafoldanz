@@ -166,7 +166,7 @@ Implementadas:
 GET    /                                  # portada pública; el panel operativo sigue en /students
 GET    /students                          # listado (sede, grupo, estado, búsqueda)
 GET    /students/create                   # formulario de alta
-POST   /students                          # crear alumno + inscripción + ticket
+POST   /students                          # crear alumno + inscripción + ticket + primer pago
 GET    /students/{id}/edit                # formulario de edición
 PUT    /students/{id}                     # actualizar datos y grupo
 PATCH  /students/{id}/toggle              # retirar / reactivar
@@ -197,6 +197,7 @@ PATCH  /finance/movements/{id}/void       # anular movimiento
 - **Contexto de `GET /tickets/{id}`:** `date` (`Y-m-d`), `branch_id`, `group_id`, `search` (máx. 100) y `page` (≥ 1). Si algo es inválido se redirige a `GET /attendance` con error en modal.
 - **Filtros `GET /students`:** `search`, `status` (`active|retired`), `branch_id`, `group_id`, `page`. `per_page` fijo en 10, orden `name ASC`, filtros persistentes.
 - **Filtros `GET /payments`:** `month` (`YYYY-MM`, actual o anterior; nunca futuro; por defecto el actual en La Paz), `search`, `status` (`paid|pending`), `branch_id`, `group_id`, `page`. `per_page` fijo en 10, orden `name ASC`, historial reciente de los últimos 30 pagos vigentes.
+- **`POST /students`:** `name`, `group_id`, `fee`, `payment_day`, `is_promo` y `method` (`Efectivo` | `Pago por QR`). El alta registra el primer pago del mes actual por el monto de la mensualidad. Redirige a `students.index`.
 - **`POST /payments`:** `ticket_id`, `month` (`YYYY-MM`) y `method` (`Efectivo` | `Pago por QR`). Redirige a `payments.index?month=...`.
 - **`PATCH /payments/{payment}/void`:** `void_reason` opcional (texto, máx. 255). Redirige a `payments.index?month=...`.
 - **`POST /attendance`:** `ticket_id`, `date`, `attendance_type_code`, `makeup_attendance_id` (para `R`) y filtros de retorno.

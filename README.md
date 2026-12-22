@@ -37,7 +37,7 @@ La aplicación queda en `http://localhost:8000`.
 | `GET` | `/` | Portada pública; el panel operativo sigue en `/students` |
 | `GET` | `/students` | Listado de alumnos con filtros y paginación server-side |
 | `GET` | `/students/create` | Formulario de alta de alumno |
-| `POST` | `/students` | Crea el alumno, su inscripción y su ticket |
+| `POST` | `/students` | Crea el alumno, su inscripción, su ticket y su primer pago |
 | `GET` | `/students/{id}/edit` | Formulario de edición del bailarín |
 | `PUT` | `/students/{id}` | Actualiza datos y el grupo de la inscripción |
 | `GET` | `/students/{id}/reactivate` | Formulario para renegociar la reactivación |

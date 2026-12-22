@@ -5,11 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Requests\IndexStudentRequest;
 use App\Http\Requests\StudentRequest;
 use App\Http\Requests\ToggleStudentRequest;
+use App\Models\Payment;
 use App\Models\Student;
+use App\Services\FilterOptionsService;
 use App\Services\StudentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
-use App\Services\FilterOptionsService;
 
 class StudentController extends Controller
 {
@@ -41,6 +42,7 @@ class StudentController extends Controller
     {
         return view('students.create', [
             'groups' => $this->students->activeGroups(),
+            'methods' => Payment::METHODS,
         ]);
     }
 
@@ -49,7 +51,11 @@ class StudentController extends Controller
      */
     public function store(StudentRequest $request): RedirectResponse
     {
-        $this->students->create($request->validated());
+        $data = $request->validated();
+        $method = $data['method'];
+        unset($data['method']);
+
+        $this->students->create($data, $method);
 
         return redirect()
             ->route('students.index')

@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\ValidatesStudentData;
+use App\Models\Payment;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Alta de un alumno: datos personales, grupo y tarifa.
@@ -25,7 +27,17 @@ class StudentRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->studentRules();
+        return array_merge(
+            [
+                // Solo el alta registra el primer pago; la edición no cobra.
+                'method' => [
+                    Rule::requiredIf($this->routeIs('students.store')),
+                    'string',
+                    Rule::in(Payment::METHODS),
+                ],
+            ],
+            $this->studentRules()
+        );
     }
 
     /**
@@ -33,6 +45,9 @@ class StudentRequest extends FormRequest
      */
     public function messages(): array
     {
-        return $this->studentMessages();
+        return [
+            'method.required' => 'Selecciona el método de pago.',
+            'method.in' => 'El método de pago seleccionado no es válido.',
+        ] + $this->studentMessages();
     }
 }
