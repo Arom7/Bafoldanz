@@ -49,6 +49,12 @@ class PaymentStoreTest extends TestCase
             ->assertSee('Registrar pago')
             ->assertSee('Valeria')
             ->assertSee('Pago por QR')
+            ->assertSee('Mes que se cobra')
+            ->assertSee('Mes actual o anteriores, dentro de la ventana de cobro.')
+            ->assertSeeHtml('name="month"')
+            ->assertSeeHtml('value="2026-12" selected')
+            ->assertSeeHtml('required')
+            ->assertDontSee('type="month"', false)
             ->assertDontSee('Bailarina Retirada')
             ->assertSee('href="'.route('payments.index').'"', false)
             ->assertViewHas('selectedStudentId', (string) $ticket->student_id);

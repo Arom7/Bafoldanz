@@ -70,24 +70,9 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div class="min-w-0">
-                        <label for="month" class="mb-2 block font-body text-sm font-semibold text-text">
-                            Mes que se cobra <span class="text-primary">*</span>
-                        </label>
-                        <div class="relative min-w-0">
-                            <span
-                                class="material-symbols-outlined icon-md pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
-                                aria-hidden="true">calendar_month</span>
-                            <input id="month" name="month" type="month" required
-                                value="{{ old('month', $defaultMonth) }}" max="{{ $defaultMonth }}"
-                                @error('month') aria-invalid="true" aria-describedby="month-error" @enderror
-                                class="field-focus-border h-12 w-full max-w-full rounded-xl border border-border bg-input pl-11 pr-4 font-body text-base text-text">
-                        </div>
-                        <p class="mt-1 text-xs text-muted">Mes actual o anteriores, dentro de la ventana de cobro.</p>
-                        @error('month')
-                            <p id="month-error" class="form-error">{{ $message }}</p>
-                        @enderror
-                    </div>
+                    <x-ui.month-selector id="month" name="month" label="Mes que se cobra"
+                        :value="old('month', $defaultMonth)" :filter="false" required
+                        helper="Mes actual o anteriores, dentro de la ventana de cobro." :show-errors="true" />
 
                     <div class="min-w-0">
                         <label for="method" class="mb-2 block font-body text-sm font-semibold text-text">

@@ -257,6 +257,18 @@ El mockup solo define móvil. La adaptación se resuelve así:
 - Mes en formato `MMMM YYYY` en español (`noviembre 2026`).
 - Atajos de rango en pills: Hoy · Semana · Mes · Personalizado.
 - Mantener el periodo en la URL (`?month=YYYY-MM` o `from`/`to`).
+- Componente `x-ui.month-selector`: `select` con los meses del actual hacia atrás (en español) y el desplegable interno acotado al viewport que provee `enhanceSelect`.
+- En modo filtro emite `data-filter-input="month"`, `data-filter-auto-submit` y `data-filter-reset="keep"`.
+- En modo formulario (`:filter="false"`) se usa en «Registrar pago» para «Mes que se cobra»: etiqueta visible con asterisco, `required`, texto de ayuda y error de validación inline, sin atributos de filtro.
+
+### 4.12 Selector de fecha
+
+- Componente `x-ui.date-picker`: input `type="date"` con valor `YYYY-MM-DD`, `max` (por defecto hoy en La Paz) e ícono `calendar_month`.
+- En móvil ocupa el ancho disponible del formulario, sin desbordar el viewport.
+- Con JS se mejora con un calendario propio en popover (`position: fixed`, ancho máximo `100vw - 16px`) anclado al campo y con apertura hacia arriba o abajo según el espacio.
+- Cuadrícula mensual con lunes como primer día, día seleccionado en `--primary`, hoy con borde `--tertiary`, fechas futuras deshabilitadas y atajo «Hoy».
+- Teclado: flechas para mover el día, PageUp/PageDown para cambiar de mes, Inicio/Fin al primer/último día, Enter para elegir, Esc para cerrar.
+- El input conserva los atributos `data-filter-*` y el respaldo nativo si no hay JS; al elegir un día dispara `change` para el autosubmit de los filtros.
 
 ## 5. Pantallas de referencia (v1)
 
@@ -442,7 +454,7 @@ Reglas de copy:
 
 ### 8.3 Componentes Blade
 
-Reutilizar `resources/views/components/ui/`: `button`, `input`, `select`, `textarea`, `card`, `stat`, `pill`, `toggle`, `alert`, `toast`, `modal`, `empty-state`, `pagination`, `avatar`, `month-selector`.
+Reutilizar `resources/views/components/ui/`: `button`, `input`, `select`, `textarea`, `card`, `stat`, `pill`, `toggle`, `alert`, `toast`, `modal`, `empty-state`, `pagination`, `avatar`, `month-selector`, `date-picker`.
 
 - El layout `layouts/app.blade.php` concentra header, nav, fuentes, variables CSS y el contenedor de toasts.
 - No duplicar estilos entre vistas; cada componente expone variantes por clase.

@@ -216,6 +216,199 @@
     background: rgb(255 29 104 / 0.12);
 }
 
+/* Calendario propio: reemplaza el popup nativo, que no se puede acotar al viewport */
+.date-picker-input-enhanced {
+    padding-right: 3rem;
+    cursor: pointer;
+}
+
+.date-picker-input-enhanced::-webkit-calendar-picker-indicator {
+    display: none;
+}
+
+.date-picker-toggle {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    z-index: 2;
+    display: flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    color: var(--color-muted);
+    transform: translateY(-50%);
+    transition: color 0.16s ease-out, background-color 0.16s ease-out;
+}
+
+.date-picker-toggle:hover {
+    color: var(--color-text);
+    background: rgb(255 255 255 / 0.06);
+}
+
+.date-picker-toggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.date-picker-popover {
+    position: fixed;
+    z-index: 60;
+    width: 340px;
+    max-width: calc(100vw - 16px);
+    padding: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface-alt);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.date-picker-popover[hidden] {
+    display: none;
+}
+
+.date-picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.date-picker-title {
+    min-width: 0;
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--color-text);
+    text-align: center;
+    text-transform: capitalize;
+}
+
+.date-picker-nav {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    color: var(--color-muted);
+    transition: color 0.16s ease-out, background-color 0.16s ease-out;
+}
+
+.date-picker-nav:hover:not(:disabled) {
+    color: var(--color-text);
+    background: rgb(255 255 255 / 0.06);
+}
+
+.date-picker-nav:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.date-picker-nav:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.date-picker-weekdays,
+.date-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+}
+
+.date-picker-weekdays {
+    margin-bottom: 4px;
+}
+
+.date-picker-weekdays span {
+    padding: 4px 0;
+    color: var(--color-muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+.date-picker-day {
+    display: flex;
+    min-width: 0;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: var(--color-text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.16s ease-out, border-color 0.16s ease-out;
+}
+
+.date-picker-day:hover:not(:disabled) {
+    background: rgb(255 29 104 / 0.12);
+}
+
+.date-picker-day.is-today {
+    border-color: var(--color-tertiary);
+    color: var(--color-tertiary);
+}
+
+.date-picker-day.is-selected {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: #fff;
+    box-shadow: 0 4px 14px rgb(255 29 104 / 0.35);
+}
+
+.date-picker-day:disabled {
+    color: var(--color-muted);
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.date-picker-day:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.date-picker-footer {
+    display: flex;
+    justify-content: center;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+}
+
+.date-picker-today {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 9999px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 12px;
+    font-weight: 700;
+    transition: border-color 0.16s ease-out, color 0.16s ease-out;
+}
+
+.date-picker-today:hover {
+    border-color: var(--color-tertiary);
+    color: var(--color-tertiary);
+}
+
+.date-picker-today:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
 .field-focus-border:focus {
     border-color: var(--color-tertiary);
     box-shadow: 0 0 0 3px rgb(34 211 238 / 0.2);

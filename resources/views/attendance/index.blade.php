@@ -25,14 +25,8 @@
     <x-filters.panel :action="route('attendance.index')" :branches="$branches" :groups="$groups" :filters="$filters" :total="$students->total()"
         id-prefix="attendance" search-placeholder="Buscar bailarín por nombre..."
         group-empty-message="No hay grupos activos para la sede seleccionada.">
-        <div class="mx-auto w-full max-w-56 sm:mx-0">
-            <label for="attendance-date" class="sr-only">Fecha del pase de lista</label>
-            <input id="attendance-date" name="date" type="date" value="{{ $selectedDate }}" data-filter-input="date"
-                data-filter-auto-submit data-filter-reset="keep"
-                class="field-focus-border h-12 w-full rounded-xl border border-border bg-input px-4
-               text-center font-body text-sm text-text scheme-dark
-               transition-colors hover:border-primary">
-        </div>
+        <x-ui.date-picker id="attendance-date" name="date" :value="$selectedDate"
+            label="Fecha del pase de lista" class="w-full sm:w-56 sm:shrink-0" />
     </x-filters.panel>
 
     <section class="flex flex-col gap-3">

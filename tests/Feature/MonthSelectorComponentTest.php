@@ -61,4 +61,32 @@ class MonthSelectorComponentTest extends TestCase
             ->assertSee('enero 2024')
             ->assertSee('diciembre 2026');
     }
+
+    public function test_form_mode_renders_required_select_with_label_and_helper_without_filter_attributes(): void
+    {
+        $this->blade(
+            '<x-ui.month-selector id="month" name="month" label="Mes que se cobra" value="2026-11" :months-back="2" :filter="false" required helper="Mes actual o anteriores." :show-errors="true" />',
+        )
+            ->assertSee('Mes que se cobra')
+            ->assertSee('Mes actual o anteriores.')
+            ->assertSeeHtml('id="month"')
+            ->assertSeeHtml('name="month"')
+            ->assertSeeHtml('required')
+            ->assertSeeHtml('value="2026-11" selected')
+            ->assertDontSeeHtml('data-filter-input')
+            ->assertDontSeeHtml('data-filter-auto-submit')
+            ->assertDontSeeHtml('data-filter-reset');
+    }
+
+    public function test_form_mode_shows_the_validation_error_and_marks_the_select_invalid(): void
+    {
+        $this->withViewErrors(['month' => ['Indica el mes que se está cobrando.']])
+            ->blade(
+                '<x-ui.month-selector id="month" name="month" label="Mes que se cobra" :filter="false" required :show-errors="true" />',
+            )
+            ->assertSee('Indica el mes que se está cobrando.')
+            ->assertSeeHtml('aria-invalid="true"')
+            ->assertSeeHtml('aria-describedby="month-error"')
+            ->assertSeeHtml('id="month-error"');
+    }
 }

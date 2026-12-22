@@ -45,6 +45,19 @@ class AttendanceIndexTest extends TestCase
             ->assertSessionHasErrors('date');
     }
 
+    public function test_date_filter_renders_the_calendar_component(): void
+    {
+        $this->get('/attendance?date=2026-12-10')
+            ->assertOk()
+            ->assertSeeHtml('data-date-picker')
+            ->assertSeeHtml('id="attendance-date"')
+            ->assertSeeHtml('name="date"')
+            ->assertSeeHtml('value="2026-12-10"')
+            ->assertSeeHtml('data-filter-input="date"')
+            ->assertSeeHtml('data-filter-auto-submit')
+            ->assertSee('Fecha del pase de lista');
+    }
+
     public function test_group_filter_must_exist(): void
     {
         $this->from('/attendance')
